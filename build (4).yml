@@ -1,0 +1,1749 @@
+# Coloque este arquivo em: .github/workflows/build.yml
+# Depois: aba Actions > "Build APK" > Run workflow. O APK aparece em Releases.
+# Partes novas (motor de vídeo e bot de toques) não puderam ser testadas antes do build:
+# se algo falhar, mande o log da aba Actions.
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Gerar projeto Android
+        run: |
+          mkdir -p app/src/main/java/app/cursoia app/src/main/assets app/src/main/res/drawable app/src/main/res/xml app/src/main/res/values
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "VendedorYoYo"
+          include ":app"
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins {
+            id 'com.android.application' version '8.5.2' apply false
+            id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          EOF
+          echo "android.useAndroidX=true" > gradle.properties
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+            namespace 'app.cursoia'
+            compileSdk 34
+            defaultConfig { applicationId 'app.vendedoryoyo'; minSdk 26; targetSdk 34; versionCode 7; versionName '7.0' }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+            kotlinOptions { jvmTarget = '17' }
+          }
+          dependencies { implementation 'androidx.security:security-crypto:1.1.0-alpha06' }
+          EOF
+          cat > app/src/main/res/drawable/ic_money.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="100" android:viewportHeight="100">
+            <path android:fillColor="#12101F" android:pathData="M0,0h100v100h-100z"/>
+            <path android:fillColor="#F5B544" android:fillAlpha="0.16" android:pathData="M50,8 A42,42 0 1,0 50.1,8 Z"/>
+            <group android:scaleX="0.76" android:scaleY="0.76" android:pivotX="50" android:pivotY="52">
+              <path android:fillColor="#1C7A2C" android:fillAlpha="0.5" android:pathData="M12,66 H88 Q94,66 94,72 V78 Q94,84 88,84 H12 Q6,84 6,78 V72 Q6,66 12,66 Z"/>
+              <path android:fillColor="#2E9E3E" android:strokeColor="#123F18" android:strokeWidth="3" android:pathData="M15,60 H85 Q92,60 92,67 V74 Q92,81 85,81 H15 Q8,81 8,74 V67 Q8,60 15,60 Z"/>
+              <path android:fillColor="#3DBA4C" android:strokeColor="#123F18" android:strokeWidth="3" android:pathData="M15,47 H85 Q92,47 92,54 V61 Q92,68 85,68 H15 Q8,68 8,61 V54 Q8,47 15,47 Z"/>
+              <path android:fillColor="#2E9E3E" android:strokeColor="#123F18" android:strokeWidth="3" android:pathData="M15,34 H85 Q92,34 92,41 V48 Q92,55 85,55 H15 Q8,55 8,48 V41 Q8,34 15,34 Z"/>
+              <path android:fillColor="#7EE878" android:strokeColor="#123F18" android:strokeWidth="3" android:pathData="M15,21 H85 Q92,21 92,28 V35 Q92,42 85,42 H15 Q8,42 8,35 V28 Q8,21 15,21 Z"/>
+              <path android:fillColor="#FFF3C4" android:strokeColor="#123F18" android:strokeWidth="2.4" android:pathData="M40,31.5 A11.5,11.5 0 1,0 63,31.5 A11.5,11.5 0 1,0 40,31.5 Z"/>
+              <path android:fillColor="#F5B544" android:pathData="M51.5,24 L54,30 L60.5,30.6 L55.6,34.9 L57,41.3 L51.5,37.9 L46,41.3 L47.4,34.9 L42.5,30.6 L49,30 Z"/>
+              <path android:fillColor="#FFFFFF" android:fillAlpha="0.55" android:pathData="M18,24 H40 V28 H18 Z"/>
+            </group>
+            <path android:fillColor="none" android:strokeColor="#F5B544" android:strokeWidth="3.4" android:pathData="M78,16 A8,8 0 1,0 78.1,16"/>
+            <path android:fillColor="#FFC857" android:pathData="M78,8 A8,8 0 1,0 78.1,8 Z"/>
+          </vector>
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+            <uses-permission android:name="android.permission.WAKE_LOCK"/>
+            <application android:label="Vendedor YoYo" android:icon="@drawable/ic_money" android:allowBackup="false"
+              android:largeHeap="true" android:usesCleartextTraffic="false"
+              android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true"
+                android:windowSoftInputMode="adjustResize"
+                android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+              <service android:name=".Bolha" android:exported="false" android:foregroundServiceType="specialUse">
+                <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                  android:value="Bolinha flutuante para parar e continuar a criacao de cursos"/>
+              </service>
+              <service android:name=".Trabalho" android:exported="false" android:foregroundServiceType="specialUse">
+                <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                  android:value="Gerar video narrado em segundo plano"/>
+              </service>
+              <service android:name=".BotService" android:exported="true"
+                android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+                <meta-data android:name="android.accessibilityservice" android:resource="@xml/bot_config"/>
+              </service>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources>
+            <string name="bot_desc">Bot de toques do Vendedor YoYo. Age somente no Chrome e somente nos sites Kiwify, Shopify e Cakto, para publicar produtos que voce aprovou. Nunca digita senhas e nao toca em reembolso, saque ou exclusao.</string>
+          </resources>
+          EOF
+          cat > app/src/main/res/xml/bot_config.xml <<'EOF'
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+            android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+            android:accessibilityFeedbackType="feedbackGeneric"
+            android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+            android:canRetrieveWindowContent="true"
+            android:packageNames="com.android.chrome"
+            android:notificationTimeout="300"
+            android:description="@string/bot_desc"/>
+          EOF
+          cat > app/src/main/java/app/cursoia/Bolha.kt <<'KT'
+          package app.cursoia
+
+          import android.app.*
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.graphics.*
+          import android.graphics.drawable.GradientDrawable
+          import android.os.*
+          import android.view.*
+          import android.webkit.WebView
+          import android.widget.*
+          import kotlin.math.abs
+
+          // Pilha de dinheiro verde cartoon com moeda de destaque + ponto de status (verde rodando, âmbar aguardando aprovação, vermelho parado, cinza ocioso).
+          class Dinheiro(c: Context) : View(c) {
+            var estado = 0xFF9E9E9E.toInt()
+            private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            private val traco = Color.parseColor("#123F18")
+            override fun onDraw(cv: Canvas) {
+              val s = width / 100f
+              fun rr(l: Float, t: Float, r: Float, b: Float, cor: String) {
+                p.style = Paint.Style.FILL; p.color = Color.parseColor(cor)
+                cv.drawRoundRect(l * s, t * s, r * s, b * s, 7 * s, 7 * s, p)
+                p.style = Paint.Style.STROKE; p.strokeWidth = 3f * s; p.color = traco
+                cv.drawRoundRect(l * s, t * s, r * s, b * s, 7 * s, 7 * s, p)
+              }
+              p.style = Paint.Style.FILL; p.color = 0x44000000
+              cv.drawOval(10 * s, 84 * s, 90 * s, 97 * s, p)
+              for (i in 0..3) rr(8f, 61f - i * 13f, 92f, 83f - i * 13f, arrayOf("#2E9E3E", "#3DBA4C", "#2E9E3E", "#7EE878")[i])
+              p.style = Paint.Style.FILL; p.color = Color.parseColor("#FFF3C4")
+              cv.drawCircle(50 * s, 33 * s, 10 * s, p)
+              p.style = Paint.Style.STROKE; p.strokeWidth = 2.4f * s; p.color = traco
+              cv.drawCircle(50 * s, 33 * s, 10 * s, p)
+              p.style = Paint.Style.FILL; p.color = Color.parseColor("#F5B544"); p.textSize = 16 * s; p.typeface = Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER
+              cv.drawText("$", 50 * s, 38.5f * s, p)
+              p.color = 0x55FFFFFF; cv.drawRect(16 * s, 24 * s, 34 * s, 27 * s, p)
+              p.color = estado; cv.drawCircle(86 * s, 16 * s, 9 * s, p)
+              p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f * s; p.color = Color.WHITE; cv.drawCircle(86 * s, 16 * s, 9 * s, p)
+            }
+          }
+
+          class Bolha : Service() {
+            companion object {
+              var wv: WebView? = null
+              var inst: Bolha? = null
+              fun pintar(c: Int) { Handler(Looper.getMainLooper()).post { inst?.bola?.let { it.estado = c; it.invalidate() } } }
+            }
+            private lateinit var wm: WindowManager
+            private lateinit var raiz: LinearLayout
+            private lateinit var painel: LinearLayout
+            var bola: Dinheiro? = null
+
+            override fun onBind(i: Intent?): IBinder? = null
+            override fun onStartCommand(i: Intent?, f: Int, id: Int) = START_NOT_STICKY
+
+            override fun onCreate() {
+              super.onCreate(); inst = this
+              val nm = getSystemService(NotificationManager::class.java)
+              nm.createNotificationChannel(NotificationChannel("b", "Bolinha", NotificationManager.IMPORTANCE_LOW))
+              val n = Notification.Builder(this, "b").setContentTitle("Vendedor YoYo")
+                .setContentText("Bolinha flutuante ativa").setSmallIcon(android.R.drawable.star_on).build()
+              if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
+              montar()
+            }
+
+            private fun cmd(a: String) { Handler(Looper.getMainLooper()).post { wv?.evaluateJavascript("window.ctl('$a')", null) } }
+
+            private fun montar() {
+              wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+              val d = resources.displayMetrics.density
+              val larg = resources.displayMetrics.widthPixels
+              raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+              val b = Dinheiro(this); bola = b
+              raiz.addView(b, LinearLayout.LayoutParams((66 * d).toInt(), (66 * d).toInt()))
+              painel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; visibility = View.GONE
+                setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt())
+                background = GradientDrawable().apply { setColor(0xF2201C3B.toInt()); cornerRadius = 18 * d }
+              }
+              fun botao(t: String, cor: Int, f: () -> Unit) {
+                val bt = Button(this).apply {
+                  text = t; isAllCaps = false; setTextColor(Color.WHITE); textSize = 14f
+                  background = GradientDrawable().apply { setColor(cor); cornerRadius = 12 * d }
+                  setOnClickListener { f() }
+                }
+                val lp = LinearLayout.LayoutParams((136 * d).toInt(), (44 * d).toInt()); lp.setMargins(0, (3 * d).toInt(), 0, (3 * d).toInt())
+                painel.addView(bt, lp)
+              }
+              botao("⏸  Parar", 0xFFE53935.toInt()) { cmd("stop") }
+              botao("▶  Continuar", 0xFF2E9E3E.toInt()) { cmd("continue") }
+              botao("↩  Voltar ao app", 0xFF3B5BDB.toInt()) { packageManager.getLaunchIntentForPackage(packageName)?.let { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT); startActivity(it) } }
+                botao("✕  Fechar", 0xFF4A4570.toInt()) { painel.visibility = View.GONE }
+              raiz.addView(painel)
+              val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT)
+              lp.gravity = Gravity.TOP or Gravity.START; lp.x = (12 * d).toInt(); lp.y = (180 * d).toInt()
+              var ix = 0; var iy = 0; var tx = 0f; var ty = 0f; var moveu = false
+              b.setOnTouchListener { _, e ->
+                when (e.action) {
+                  MotionEvent.ACTION_DOWN -> {
+                    ix = lp.x; iy = lp.y; tx = e.rawX; ty = e.rawY; moveu = false
+                    b.animate().scaleX(1.14f).scaleY(1.14f).setDuration(120).start(); true
+                  }
+                  MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - tx; val dy = e.rawY - ty
+                    if (abs(dx) > 10 || abs(dy) > 10) moveu = true
+                    if (moveu) { lp.x = ix + dx.toInt(); lp.y = iy + dy.toInt(); wm.updateViewLayout(raiz, lp) }
+                    true
+                  }
+                  MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    b.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
+                    if (!moveu && e.action == MotionEvent.ACTION_UP) {
+                      painel.visibility = if (painel.visibility == View.GONE) View.VISIBLE else View.GONE
+                      if (painel.visibility == View.VISIBLE) lp.x = minOf(lp.x, larg - (160 * d).toInt())
+                      wm.updateViewLayout(raiz, lp)
+                    }
+                    true
+                  }
+                  else -> false
+                }
+              }
+              wm.addView(raiz, lp)
+            }
+
+            override fun onDestroy() {
+              try { wm.removeView(raiz) } catch (e: Exception) {}
+              inst = null; super.onDestroy()
+            }
+          }
+          KT
+          cat > app/src/main/java/app/cursoia/Trabalho.kt <<'KT'
+          package app.cursoia
+
+          import android.app.*
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.os.Build
+          import android.os.IBinder
+
+          // Mantém o app vivo em segundo plano enquanto um vídeo é gerado (aparece como notificação).
+          class Trabalho : Service() {
+            companion object {
+              private fun canal(c: Context) {
+                c.getSystemService(NotificationManager::class.java)
+                  .createNotificationChannel(NotificationChannel("t", "Trabalho em segundo plano", NotificationManager.IMPORTANCE_LOW))
+              }
+              fun montar(c: Context, txt: String, fixa: Boolean = true): Notification {
+                canal(c)
+                return Notification.Builder(c, "t").setContentTitle("Vendedor YoYo").setContentText(txt)
+                  .setSmallIcon(android.R.drawable.stat_sys_upload).setOngoing(fixa).build()
+              }
+              fun atualizar(c: Context, txt: String) { c.getSystemService(NotificationManager::class.java).notify(2, montar(c, txt)) }
+              fun pronto(c: Context, txt: String) { c.getSystemService(NotificationManager::class.java).notify(3, montar(c, txt, false)) }
+            }
+            override fun onBind(i: Intent?): IBinder? = null
+            override fun onStartCommand(i: Intent?, f: Int, id: Int) = START_NOT_STICKY
+            override fun onCreate() {
+              super.onCreate()
+              val n = montar(this, "Gerando vídeo em segundo plano...")
+              if (Build.VERSION.SDK_INT >= 29) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(2, n)
+            }
+          }
+          KT
+          cat > app/src/main/java/app/cursoia/BotService.kt <<'KT'
+          package app.cursoia
+
+          import android.accessibilityservice.AccessibilityService
+          import android.content.Intent
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
+          import org.json.JSONObject
+
+          // Bot de toques. Limites: só enxerga o Chrome (filtro do sistema em bot_config.xml + checagem aqui),
+          // só age quando a página é Kiwify/Shopify/Cakto, nunca digita em campos de senha/cartão/CPF,
+          // nunca toca em reembolso/saque/exclusão e nunca envia o que vê para fora do app (só devolve "ok"/erro).
+          class BotService : AccessibilityService() {
+            companion object {
+              @Volatile var inst: BotService? = null
+              val PERMITIDOS = listOf("kiwify.com.br", "shopify.com", "myshopify.com", "cakto.com.br")
+              private val BLOQ_CLIQUE = listOf("reembols", "sacar", "saque", "transfer", "excluir", "deletar", "apagar", "remover", "cancelar assinatura", "desativar conta")
+              private val BLOQ_CAMPO = listOf("senha", "password", "cvv", "cpf", "cnpj", "cartão", "cartao")
+            }
+
+            @Volatile var cancelado = false
+            @Volatile private var siteOk = false
+            private val h = Handler(Looper.getMainLooper())
+
+            override fun onServiceConnected() { inst = this }
+            override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
+            override fun onInterrupt() { cancelado = true }
+            override fun onUnbind(i: Intent?): Boolean { inst = null; return super.onUnbind(i) }
+            override fun onDestroy() { inst = null; super.onDestroy() }
+
+            fun executar(spec: JSONObject, fim: (String) -> Unit) {
+              cancelado = false
+              val limite = System.currentTimeMillis() + spec.optLong("timeout", 10000)
+              fun tentar() {
+                if (cancelado) { fim("cancelado"); return }
+                val raiz = rootInActiveWindow
+                val r = when {
+                  raiz == null -> "sem_janela"
+                  raiz.packageName?.toString() != "com.android.chrome" -> "fora_do_chrome"
+                  !verificarSite(raiz) -> "fora_do_site"
+                  else -> agir(spec, raiz)
+                }
+                if (r == "ok" || r.startsWith("bloqueado") || System.currentTimeMillis() > limite) { fim(r); return }
+                h.postDelayed({ tentar() }, 600)
+              }
+              tentar()
+            }
+
+            private fun verificarSite(raiz: AccessibilityNodeInfo): Boolean {
+              val barra = raiz.findAccessibilityNodeInfosByViewId("com.android.chrome:id/url_bar")
+              if (barra != null && barra.isNotEmpty()) {
+                val txt = (barra[0].text ?: "").toString().lowercase()
+                siteOk = PERMITIDOS.any { txt.contains(it) }
+              }
+              return siteOk
+            }
+
+            private fun agir(spec: JSONObject, raiz: AccessibilityNodeInfo): String = when (spec.optString("t")) {
+              "clicar" -> clicar(raiz, lista(spec, "textos"))
+              "campo" -> campo(raiz, lista(spec, "rotulos"), spec.optString("valor"))
+              "rolar" -> rolar(raiz)
+              else -> "falhou"
+            }
+
+            private fun lista(s: JSONObject, k: String): List<String> {
+              val a = s.optJSONArray(k) ?: return emptyList()
+              return (0 until a.length()).map { a.getString(it).lowercase() }
+            }
+
+            private fun coletar(n: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo>, prof: Int = 0) {
+              if (n == null || prof > 40 || out.size > 1500) return
+              out.add(n)
+              for (i in 0 until n.childCount) coletar(n.getChild(i), out, prof + 1)
+            }
+
+            private fun rotuloDe(n: AccessibilityNodeInfo): String = ((n.text ?: n.contentDescription) ?: "").toString().lowercase()
+
+            private fun clicar(raiz: AccessibilityNodeInfo, textos: List<String>): String {
+              val todos = ArrayList<AccessibilityNodeInfo>(); coletar(raiz, todos)
+              for (n in todos) {
+                val tx = rotuloDe(n)
+                if (tx.isEmpty() || tx.length > 80) continue
+                if (textos.none { tx.contains(it) }) continue
+                if (BLOQ_CLIQUE.any { tx.contains(it) }) return "bloqueado:clique"
+                var a: AccessibilityNodeInfo? = n; var k = 0
+                while (a != null && !a.isClickable && k < 6) { a = a.parent; k++ }
+                if (a != null && a.isClickable) return if (a.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "ok" else "falhou"
+              }
+              return "nao_achou"
+            }
+
+            private fun campo(raiz: AccessibilityNodeInfo, rotulos: List<String>, valor: String): String {
+              val todos = ArrayList<AccessibilityNodeInfo>(); coletar(raiz, todos)
+              var anterior = ""
+              for (n in todos) {
+                if (!n.isEditable) { val t = rotuloDe(n); if (t.isNotEmpty() && t.length < 80) anterior = t; continue }
+                if (n.isPassword) continue
+                val cands = listOf(anterior, (n.hintText ?: "").toString().lowercase(), (n.contentDescription ?: "").toString().lowercase(), (n.text ?: "").toString().take(80).lowercase())
+                val sensivel = cands.any { c -> BLOQ_CAMPO.any { c.contains(it) } }
+                val combina = rotulos.isEmpty() || cands.any { c -> rotulos.any { c.contains(it) } }
+                if (sensivel) { if (combina && rotulos.isNotEmpty()) return "bloqueado:campo" else continue }
+                if (!combina) continue
+                n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                val args = Bundle(); args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, valor)
+                return if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) "ok" else "falhou"
+              }
+              return "nao_achou"
+            }
+
+            private fun rolar(raiz: AccessibilityNodeInfo): String {
+              val todos = ArrayList<AccessibilityNodeInfo>(); coletar(raiz, todos)
+              val n = todos.firstOrNull { it.isScrollable } ?: return "nao_achou"
+              return if (n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) "ok" else "falhou"
+            }
+          }
+          KT
+          cat > app/src/main/java/app/cursoia/VideoMaker.kt <<'KT'
+          package app.cursoia
+
+          import android.graphics.*
+          import android.media.*
+          import android.text.Layout
+          import android.text.StaticLayout
+          import android.text.TextPaint
+          import android.text.TextUtils
+          import java.io.ByteArrayOutputStream
+          import java.io.File
+          import java.io.RandomAccessFile
+          import java.nio.ByteBuffer
+          import kotlin.math.max
+          import kotlin.math.min
+          import kotlin.math.sin
+          import kotlin.math.sqrt
+
+          class Cena(val fundo: Bitmap, val legenda: String, val pcm: ByteArray)
+
+          object Wav {
+            fun ler(f: File): Triple<Int, Int, ByteArray> {
+              val raf = RandomAccessFile(f, "r")
+              val b = ByteArray(f.length().toInt()); raf.readFully(b); raf.close()
+              var pos = 12; var taxa = 22050; var canais = 1; var off = -1; var len = 0
+              while (pos + 8 <= b.size) {
+                val id = String(b, pos, 4, Charsets.US_ASCII)
+                val tam = (b[pos + 4].toInt() and 255) or ((b[pos + 5].toInt() and 255) shl 8) or ((b[pos + 6].toInt() and 255) shl 16) or ((b[pos + 7].toInt() and 255) shl 24)
+                if (id == "fmt ") {
+                  canais = (b[pos + 10].toInt() and 255) or ((b[pos + 11].toInt() and 255) shl 8)
+                  taxa = (b[pos + 12].toInt() and 255) or ((b[pos + 13].toInt() and 255) shl 8) or ((b[pos + 14].toInt() and 255) shl 16) or ((b[pos + 15].toInt() and 255) shl 24)
+                } else if (id == "data") { off = pos + 8; len = tam; break }
+                if (tam < 0) break
+                pos += 8 + tam + (tam and 1)
+              }
+              val fim = if (off < 0) 0 else if (len <= 0 || off + len > b.size) b.size else off + len
+              val pcm = if (off >= 0) b.copyOfRange(off, fim) else ByteArray(0)
+              return Triple(taxa, max(1, canais), pcm)
+            }
+          }
+
+          // Apresentador virtual ILUSTRADO (estilo cartoon, não fotorrealista): barba, óculos, cabelo moderno.
+          // Boca acompanha a voz; cabeça balança de leve; pisca. Não finge ser uma pessoa real.
+          object Apresentador {
+            private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            private fun cor(h: String) = Color.parseColor(h)
+            private fun enche(h: String) { p.style = Paint.Style.FILL; p.color = cor(h) }
+            private fun traco(h: String, w: Float) { p.style = Paint.Style.STROKE; p.color = cor(h); p.strokeWidth = w; p.strokeCap = Paint.Cap.ROUND }
+
+            fun desenhar(c: Canvas, x: Float, y: Float, t: Float, boca: Float, pisca: Boolean, seg: Float, acento: Int, fundo: Int) {
+              c.save(); c.translate(x, y); c.scale(t / 100f, t / 100f)
+              p.style = Paint.Style.FILL; p.color = fundo; c.drawCircle(50f, 50f, 50f, p)
+              c.save()
+              c.clipPath(Path().apply { addCircle(50f, 50f, 50f, Path.Direction.CW) })
+              c.translate(0f, sin(seg * 2.4f) * 1.3f)
+              // corpo: blazer, camisa, lapelas
+              enche("#26335E"); c.drawRoundRect(RectF(12f, 76f, 88f, 130f), 16f, 16f, p)
+              enche("#F4F6FA"); c.drawPath(Path().apply { moveTo(41f, 76f); lineTo(59f, 76f); lineTo(50f, 95f); close() }, p)
+              enche("#1B2547")
+              c.drawPath(Path().apply { moveTo(41f, 76f); lineTo(50f, 95f); lineTo(36f, 100f); lineTo(30f, 80f); close() }, p)
+              c.drawPath(Path().apply { moveTo(59f, 76f); lineTo(50f, 95f); lineTo(64f, 100f); lineTo(70f, 80f); close() }, p)
+              enche("#C98F6B"); c.drawRect(RectF(43f, 64f, 57f, 80f), p)
+              // cabeça (balança de leve)
+              c.save(); c.rotate(sin(seg * 1.3f) * 2.2f, 50f, 70f)
+              enche("#E2AE88"); c.drawOval(RectF(27.5f, 44f, 32f, 54f), p); c.drawOval(RectF(68f, 44f, 72.5f, 54f), p)
+              enche("#EBB994"); c.drawOval(RectF(29f, 22f, 71f, 72f), p)
+              // cabelo com topete moderno
+              enche("#2A1A12")
+              c.drawPath(Path().apply {
+                moveTo(28f, 44f); cubicTo(24f, 22f, 38f, 10f, 54f, 11f); cubicTo(68f, 11f, 76f, 22f, 72f, 44f)
+                cubicTo(68f, 34f, 62f, 28f, 50f, 28f); cubicTo(40f, 28f, 32f, 34f, 28f, 44f); close()
+              }, p)
+              enche("#4B3022")
+              c.drawPath(Path().apply { moveTo(40f, 16f); quadTo(52f, 7f, 66f, 16f); quadTo(54f, 13f, 44f, 20f); close() }, p)
+              // barba
+              enche("#2A1A12")
+              c.drawPath(Path().apply {
+                moveTo(29f, 48f); cubicTo(29f, 62f, 36f, 76f, 50f, 77f); cubicTo(64f, 76f, 71f, 62f, 71f, 48f)
+                cubicTo(68f, 56f, 62f, 58f, 50f, 58f); cubicTo(38f, 58f, 32f, 56f, 29f, 48f); close()
+              }, p)
+              // boca (abre conforme a voz)
+              val abre = 1.5f + boca * 8f
+              enche("#7A1F26"); c.drawOval(RectF(44f, 60f, 56f, 60f + abre), p)
+              if (boca > 0.25f) { enche("#FFFFFF"); c.drawRect(RectF(45.5f, 60.3f, 54.5f, 60.3f + min(2.6f, abre * 0.35f)), p) }
+              enche("#2A1A12"); c.drawOval(RectF(41f, 56f, 59f, 60.6f), p)
+              // nariz, sobrancelhas, olhos
+              traco("#C58A66", 1.4f); c.drawArc(RectF(46.5f, 47f, 53.5f, 55f), 20f, 140f, false, p)
+              val sobe = if (boca > 0.6f) -1.2f else 0f
+              traco("#2A1A12", 2.6f)
+              c.drawLine(35f, 36.5f + sobe, 46f, 35.5f + sobe, p); c.drawLine(54f, 35.5f + sobe, 65f, 36.5f + sobe, p)
+              if (pisca) { traco("#1B1B1B", 1.6f); c.drawLine(38.5f, 43f, 42.5f, 43f, p); c.drawLine(57.5f, 43f, 61.5f, 43f, p) }
+              else { enche("#1B1B1B"); c.drawCircle(40.5f, 43f, 2f, p); c.drawCircle(59.5f, 43f, 2f, p) }
+              // óculos
+              p.style = Paint.Style.FILL; p.color = 0x22BFE6FF
+              c.drawRoundRect(RectF(33.5f, 37.5f, 47.5f, 49f), 5f, 5f, p); c.drawRoundRect(RectF(52.5f, 37.5f, 66.5f, 49f), 5f, 5f, p)
+              traco("#141414", 1.9f)
+              c.drawRoundRect(RectF(33.5f, 37.5f, 47.5f, 49f), 5f, 5f, p); c.drawRoundRect(RectF(52.5f, 37.5f, 66.5f, 49f), 5f, 5f, p)
+              c.drawLine(47.5f, 42f, 52.5f, 42f, p); c.drawLine(33.5f, 41f, 29.5f, 43f, p); c.drawLine(66.5f, 41f, 70.5f, 43f, p)
+              c.restore()
+              c.restore()
+              traco("#" + String.format("%06X", acento and 0xFFFFFF), 3.2f); c.drawCircle(50f, 50f, 48.4f, p)
+              c.restore()
+            }
+          }
+
+          class VideoMaker(private val W: Int, private val H: Int) {
+            companion object { const val FPS = 5; const val GAP_US = 450_000L }
+            private class Amostra(val dados: ByteArray, val pts: Long, val flags: Int)
+            private val vertical = H > W
+            private val pFundo = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+            private val pBox = Paint(Paint.ANTI_ALIAS_FLAG)
+            private val pTxt = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+              color = Color.WHITE; textSize = if (vertical) 40f else 34f; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+            private val pBadge = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+              color = Color.WHITE; textSize = if (vertical) 24f else 20f; typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+
+            private fun codificarAudio(pcm: ByteArray, taxa: Int, canais: Int): Pair<MediaFormat, List<Amostra>> {
+              val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, taxa, canais)
+              fmt.setInteger(MediaFormat.KEY_BIT_RATE, 96000)
+              fmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+              fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+              val cod = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+              cod.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); cod.start()
+              val saida = ArrayList<Amostra>(); var formato = fmt
+              var enviado = 0; val bpa = 2 * canais; var acabou = false
+              val bi = MediaCodec.BufferInfo()
+              while (!acabou) {
+                if (enviado < pcm.size) {
+                  val ib = cod.dequeueInputBuffer(10000)
+                  if (ib >= 0) {
+                    val buf = cod.getInputBuffer(ib)!!; buf.clear()
+                    val n = min(buf.capacity(), pcm.size - enviado) / bpa * bpa
+                    buf.put(pcm, enviado, n)
+                    val pts = (enviado.toLong() * 1_000_000L) / (taxa.toLong() * bpa)
+                    enviado += n
+                    cod.queueInputBuffer(ib, 0, n, pts, if (enviado >= pcm.size) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                  }
+                }
+                var ob = cod.dequeueOutputBuffer(bi, 10000)
+                while (ob >= 0 || ob == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                  if (ob == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) formato = cod.outputFormat
+                  else {
+                    if (bi.size > 0 && (bi.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                      val out = cod.getOutputBuffer(ob)!!; out.position(bi.offset); out.limit(bi.offset + bi.size)
+                      val arr = ByteArray(bi.size); out.get(arr)
+                      saida.add(Amostra(arr, bi.presentationTimeUs, bi.flags))
+                    }
+                    val fim = (bi.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                    cod.releaseOutputBuffer(ob, false)
+                    if (fim) { acabou = true; break }
+                  }
+                  ob = cod.dequeueOutputBuffer(bi, 10000)
+                }
+              }
+              cod.stop(); cod.release()
+              return Pair(formato, saida)
+            }
+
+            private fun rms(pcm: ByteArray, taxa: Int, canais: Int, tUs: Long): Float {
+              val passo = 2 * canais
+              val centro = (tUs * taxa / 1_000_000L).toInt() * passo
+              val meia = (taxa / 12) * passo
+              val ini = max(0, centro - meia); val fim = min(pcm.size - 2, centro + meia)
+              var soma = 0.0; var n = 0; var i = ini - (ini % passo)
+              while (i < fim) {
+                val v = ((pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 255)).toShort().toInt()
+                soma += v.toDouble() * v; n++; i += passo * 4
+              }
+              return if (n == 0) 0f else sqrt(soma / n).toFloat()
+            }
+
+            private fun fundo(cv: Canvas, bmp: Bitmap, frac: Float, alpha: Int) {
+              val m = Matrix()
+              m.setScale(W.toFloat() / bmp.width, H.toFloat() / bmp.height)
+              val z = 1f + 0.06f * frac
+              m.postScale(z, z, W / 2f, H / 2f)
+              pFundo.alpha = alpha
+              cv.drawBitmap(bmp, m, pFundo)
+            }
+
+            private fun legenda(cv: Canvas, texto: String, larg: Int, base: Float) {
+              val lay = StaticLayout.Builder.obtain(texto, 0, texto.length, pTxt, larg)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).setEllipsize(TextUtils.TruncateAt.END).build()
+              val h = lay.height.toFloat()
+              val topo = base - h
+              val esq = if (vertical) (W - larg) / 2f else 60f
+              pBox.color = 0xB3000000.toInt()
+              cv.drawRoundRect(RectF(esq - 16f, topo - 14f, esq + larg + 16f, topo + h + 14f), 18f, 18f, pBox)
+              cv.save(); cv.translate(esq, topo); lay.draw(cv); cv.restore()
+            }
+
+            private fun quadro(
+              cv: Canvas, cenas: List<Cena>, frases: List<List<String>>, ini: LongArray, dur: LongArray, fala: LongArray,
+              t: Long, total: Long, pcm: ByteArray, taxa: Int, canais: Int, acento: Int, cor1: Int, est: FloatArray
+            ) {
+              var i = 0
+              while (i < cenas.size - 1 && t >= ini[i + 1]) i++
+              val local = t - ini[i]
+              val frac = (local.toFloat() / dur[i]).coerceIn(0f, 1f)
+              cv.drawColor(cor1)
+              fundo(cv, cenas[i].fundo, frac, 255)
+              if (i > 0 && local < 500_000L) fundo(cv, cenas[i - 1].fundo, 1f, (255 * (1f - local / 500_000f)).toInt())
+              // apresentador (canto), com boca sincronizada
+              val tam = if (vertical) 250f else 230f
+              val px = W - tam - (if (vertical) 24f else 40f)
+              val py = H - tam - (if (vertical) 170f else 30f)
+              val alvo = if (local <= fala[i]) min(1f, rms(pcm, taxa, canais, t) / 5500f) else 0f
+              est[0] = est[0] * 0.5f + alvo * 0.5f
+              Apresentador.desenhar(cv, px, py, tam, est[0], (t % 3_800_000L) < 160_000L, t / 1_000_000f, acento, 0xFF201C3B.toInt())
+              // legenda
+              val fr = frases[i]
+              if (fr.isNotEmpty() && local <= fala[i]) {
+                val tot = max(1, fr.sumOf { it.length }); var lim = 0L; var esc = fr.last()
+                for (f in fr) { lim += fala[i] * f.length / tot; if (local < lim) { esc = f; break } }
+                if (vertical) legenda(cv, esc, W - 80, py - 24f) else legenda(cv, esc, 890, H - 44f)
+              }
+              // selo de IA + barra de progresso
+              val sel = "CRIADO COM IA · APRESENTADOR VIRTUAL"
+              val bw = pBadge.measureText(sel) + 36f; val bh = pBadge.textSize + 22f
+              val bx = W - bw - 24f; val by = if (vertical) 90f else 24f
+              pBox.color = 0xCC000000.toInt(); cv.drawRoundRect(RectF(bx, by, bx + bw, by + bh), bh / 2, bh / 2, pBox)
+              cv.drawText(sel, bx + 18f, by + bh * 0.68f, pBadge)
+              pBox.color = acento or 0xFF000000.toInt()
+              cv.drawRect(0f, H - 8f, W * (t.toFloat() / total), H.toFloat(), pBox)
+            }
+
+            // Preenche o quadro YUV do codificador (sem esperar em tempo real: muito mais rápido que a versão anterior).
+            private fun preencher(img: Image, px: IntArray) {
+              val yP = img.planes[0]; val uP = img.planes[1]; val vP = img.planes[2]
+              val yb = yP.buffer; val ub = uP.buffer; val vb = vP.buffer
+              val yr = yP.rowStride; val ur = uP.rowStride; val vr = vP.rowStride
+              val up = uP.pixelStride; val vp = vP.pixelStride
+              for (y in 0 until H) {
+                val lin = y * W
+                for (x in 0 until W) {
+                  val c = px[lin + x]
+                  val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+                  yb.put(y * yr + x, (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).coerceIn(0, 255).toByte())
+                  if ((y and 1) == 0 && (x and 1) == 0) {
+                    val u = (((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128).coerceIn(0, 255).toByte()
+                    val v = (((112 * r - 94 * g - 18 * b + 128) shr 8) + 128).coerceIn(0, 255).toByte()
+                    ub.put((y shr 1) * ur + (x shr 1) * up, u)
+                    vb.put((y shr 1) * vr + (x shr 1) * vp, v)
+                  }
+                }
+              }
+            }
+
+            fun gerar(cenas: List<Cena>, taxa: Int, canais: Int, acento: Int, cor1: Int, saida: File, progresso: (Int) -> Unit) {
+              val bps = taxa.toLong() * canais * 2
+              val alinha = canais * 2
+              val gapBytes = ((bps * GAP_US / 1_000_000L).toInt() / alinha) * alinha
+              val ini = LongArray(cenas.size); val fala = LongArray(cenas.size); val dur = LongArray(cenas.size)
+              val todo = ByteArrayOutputStream(); var acc = 0L
+              for ((i, c) in cenas.withIndex()) {
+                ini[i] = acc; fala[i] = c.pcm.size * 1_000_000L / bps; dur[i] = fala[i] + GAP_US
+                todo.write(c.pcm); todo.write(ByteArray(gapBytes)); acc += dur[i]
+              }
+              val pcm = todo.toByteArray(); val total = acc
+              val frases = cenas.map { c -> c.legenda.split(Regex("(?<=[.!?;:])\\s+")).map { it.trim() }.filter { it.isNotEmpty() } }
+
+              val (fmtAudio, audio) = codificarAudio(pcm, taxa, canais)
+
+              val vfmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, W, H)
+              vfmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+              vfmt.setInteger(MediaFormat.KEY_BIT_RATE, if (vertical) 1_400_000 else 1_800_000)
+              vfmt.setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+              vfmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+              val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+              enc.configure(vfmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); enc.start()
+
+              var mux: MediaMuxer? = null; var tv = -1; var ta = -1; var ia = 0
+              val bi = MediaCodec.BufferInfo(); val bb = MediaCodec.BufferInfo()
+              fun audioAte(pts: Long) {
+                val m = mux ?: return
+                while (ia < audio.size && audio[ia].pts <= pts) {
+                  val a = audio[ia++]
+                  bb.set(0, a.dados.size, a.pts, a.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv())
+                  m.writeSampleData(ta, ByteBuffer.wrap(a.dados), bb)
+                }
+              }
+              fun drenar(espera: Long): Boolean {
+                while (true) {
+                  val ob = enc.dequeueOutputBuffer(bi, espera)
+                  if (ob == MediaCodec.INFO_TRY_AGAIN_LATER) return false
+                  if (ob == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val m = MediaMuxer(saida.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                    tv = m.addTrack(enc.outputFormat); ta = m.addTrack(fmtAudio); m.start(); mux = m
+                  } else if (ob >= 0) {
+                    val buf = enc.getOutputBuffer(ob)!!
+                    if ((bi.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && bi.size > 0 && mux != null) {
+                      buf.position(bi.offset); buf.limit(bi.offset + bi.size)
+                      audioAte(bi.presentationTimeUs)
+                      mux!!.writeSampleData(tv, buf, bi)
+                    }
+                    val eos = (bi.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                    enc.releaseOutputBuffer(ob, false)
+                    if (eos) return true
+                  }
+                }
+              }
+
+              val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); val cv = Canvas(bmp)
+              val px = IntArray(W * H); val est = FloatArray(1)
+              val frames = (total * FPS / 1_000_000L).toInt() + 1
+              for (f in 0 until frames) {
+                val t = f * 1_000_000L / FPS
+                quadro(cv, cenas, frases, ini, dur, fala, t, total, pcm, taxa, canais, acento, cor1, est)
+                bmp.getPixels(px, 0, W, 0, 0, W, H)
+                var ib = enc.dequeueInputBuffer(10_000)
+                while (ib < 0) { drenar(0); ib = enc.dequeueInputBuffer(10_000) }
+                preencher(enc.getInputImage(ib)!!, px)
+                enc.queueInputBuffer(ib, 0, W * H * 3 / 2, t, 0)
+                drenar(0)
+                if (f % 10 == 0) progresso(f * 100 / frames)
+              }
+              var ib = enc.dequeueInputBuffer(10_000)
+              while (ib < 0) { drenar(0); ib = enc.dequeueInputBuffer(10_000) }
+              enc.queueInputBuffer(ib, 0, 0, frames * 1_000_000L / FPS, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+              var guarda = 0
+              while (!drenar(10_000) && guarda++ < 3000) { }
+              audioAte(Long.MAX_VALUE)
+              enc.stop(); enc.release(); bmp.recycle()
+              val m = mux ?: throw Exception("O codificador de vídeo não respondeu neste aparelho.")
+              m.stop(); m.release()
+            }
+          }
+          KT
+          cat > app/src/main/java/app/cursoia/MainActivity.kt <<'KT'
+          package app.cursoia
+
+          import android.annotation.SuppressLint
+          import android.app.Activity
+          import android.content.ContentValues
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.BitmapFactory
+          import android.graphics.Color
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.PowerManager
+          import android.provider.MediaStore
+          import android.provider.Settings
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
+          import android.util.Base64
+          import android.webkit.*
+          import androidx.security.crypto.EncryptedSharedPreferences
+          import androidx.security.crypto.MasterKey
+          import org.json.JSONObject
+          import java.io.File
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.util.Locale
+          import java.util.concurrent.CountDownLatch
+          import java.util.concurrent.TimeUnit
+
+          // Segurança: sem acesso a arquivos, contatos ou banco. Rede só para os destinos listados.
+          // A IA só trabalha com a autorização ativa (checado aqui no código nativo). Sem chave, tudo roda no modo Off-AI (local).
+          class MainActivity : Activity() {
+            private lateinit var wv: WebView
+            @Volatile private var ate = 0L
+            private var tts: TextToSpeech? = null
+            private val HOSTS = setOf(
+              "api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com", "api.groq.com",
+              "suggestqueries.google.com", "pt.wikipedia.org", "public-api.kiwify.com", "api.cakto.com.br")
+            private val SHOP = Regex("^[a-z0-9][a-z0-9-]*\\.myshopify\\.com$")
+            private val prefs by lazy {
+              EncryptedSharedPreferences.create(
+                this, "cofre",
+                MasterKey.Builder(this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            }
+
+            private fun js(code: String) { runOnUiThread { wv.evaluateJavascript(code, null) } }
+            private fun retorno(fn: String, id: String, v: String) = js("window.$fn(" + JSONObject.quote(id) + "," + JSONObject.quote(v) + ")")
+
+            // Voz premium (opcional, só com chave OpenAI): devolve PCM 24 kHz mono 16 bits.
+            private fun openaiFala(txt: String): ByteArray? {
+              val k = prefs.getString("chave", "") ?: ""
+              if (!k.startsWith("sk-") || k.startsWith("sk-ant-")) return null
+              return try {
+                val c = URL("https://api.openai.com/v1/audio/speech").openConnection() as HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 30000; c.readTimeout = 120000
+                c.setRequestProperty("Authorization", "Bearer $k"); c.setRequestProperty("Content-Type", "application/json")
+                val modelo = (prefs.getString("ttsmod", "") ?: "").ifEmpty { "tts-1" }
+                val corpo = JSONObject().put("model", modelo).put("voice", "onyx").put("input", txt.take(3500)).put("response_format", "pcm").toString()
+                c.outputStream.use { it.write(corpo.toByteArray()) }
+                if (c.responseCode >= 400) null else c.inputStream.use { it.readBytes() }
+              } catch (e: Exception) { null }
+            }
+
+            private fun reamostrar(pcm: ByteArray, de: Int, para: Int): ByteArray {
+              if (de == para || pcm.size < 4) return pcm
+              val n = pcm.size / 2; val m = (n.toLong() * para / de).toInt()
+              val out = ByteArray(m * 2)
+              for (i in 0 until m) {
+                val pos = i.toDouble() * de / para
+                val i0 = pos.toInt().coerceAtMost(n - 1); val i1 = (i0 + 1).coerceAtMost(n - 1); val f = pos - i0
+                val a = ((pcm[i0 * 2 + 1].toInt() shl 8) or (pcm[i0 * 2].toInt() and 255)).toShort().toInt()
+                val b = ((pcm[i1 * 2 + 1].toInt() shl 8) or (pcm[i1 * 2].toInt() and 255)).toShort().toInt()
+                val v = (a + (b - a) * f).toInt()
+                out[i * 2] = (v and 255).toByte(); out[i * 2 + 1] = ((v shr 8) and 255).toByte()
+              }
+              return out
+            }
+
+            private fun progresso(id: String, p: Int, txt: String) {
+              js("window.progressoVideo('$id',$p)")
+              Trabalho.atualizar(this, "$txt $p%")
+            }
+
+            inner class Ponte {
+              @JavascriptInterface fun ler(k: String): String = prefs.getString(k, "") ?: ""
+              @JavascriptInterface fun gravar(k: String, v: String) { prefs.edit().putString(k, v).apply() }
+              @JavascriptInterface fun autorizar(min: Int) { ate = if (min > 0) System.currentTimeMillis() + min * 60000L else 0L }
+              @JavascriptInterface fun restante(): Long = maxOf(0L, ate - System.currentTimeMillis()) / 1000
+              @JavascriptInterface fun estado(s: String) {
+                Bolha.pintar(when (s) {
+                  "rodando" -> 0xFF00E676.toInt(); "aguardando" -> 0xFFFFC107.toInt()
+                  "parado" -> 0xFFFF5252.toInt(); else -> 0xFF9E9E9E.toInt()
+                })
+              }
+              @JavascriptInterface fun compartilhar(txt: String) {
+                runOnUiThread {
+                  val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, txt) }
+                  startActivity(Intent.createChooser(i, "Enviar para outro app"))
+                }
+              }
+              @JavascriptInterface fun compartilharArquivo(uriStr: String, tipo: String) {
+                runOnUiThread {
+                  try {
+                    val i = Intent(Intent.ACTION_SEND).apply {
+                      type = tipo; putExtra(Intent.EXTRA_STREAM, Uri.parse(uriStr)); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(i, "Postar ou enviar"))
+                  } catch (e: Exception) {}
+                }
+              }
+              @JavascriptInterface fun salvarImagem(b64: String, nome: String): String {
+                if (Build.VERSION.SDK_INT < 29) return "indisponivel"
+                return try {
+                  val bytes = Base64.decode(b64, Base64.DEFAULT)
+                  val v = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "$nome.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/VendedorYoYo")
+                  }
+                  val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return "erro"
+                  contentResolver.openOutputStream(u)?.use { it.write(bytes) }
+                  "ok"
+                } catch (e: Exception) { "erro" }
+              }
+
+              // Gera o vídeo em segundo plano (serviço em primeiro plano + wake lock). Voz do Android funciona sem internet.
+              @JavascriptInterface fun criarVideo(id: String, especJson: String) {
+                runOnUiThread {
+                  if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 2)
+                  startForegroundService(Intent(this@MainActivity, Trabalho::class.java))
+                }
+                Thread {
+                  var uri: Uri? = null; var erro = ""
+                  val wl = (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "yoyo:video")
+                  try {
+                    wl.acquire(20 * 60 * 1000L)
+                    if (Build.VERSION.SDK_INT < 29) throw Exception("Precisa do Android 10 ou mais novo para salvar o vídeo.")
+                    val espec = JSONObject(especJson); val arr = espec.getJSONArray("slides")
+                    val w = espec.optInt("w", 1280); val h = espec.optInt("h", 720)
+                    val maxUs = espec.optLong("maxSeg", 420L) * 1_000_000L
+                    val usarOpenAI = espec.optString("voz") == "openai" && System.currentTimeMillis() <= ate
+                    progresso(id, 1, "Preparando a voz...")
+                    val pronto = CountDownLatch(1)
+                    if (tts == null) {
+                      tts = TextToSpeech(this@MainActivity) { st ->
+                        if (st == TextToSpeech.SUCCESS) {
+                          tts?.language = Locale("pt", "BR")
+                          tts?.voices?.filter { it.locale.language == "pt" && !it.isNetworkConnectionRequired }
+                            ?.sortedByDescending { it.quality }
+                            ?.let { vs -> (vs.firstOrNull { it.name.contains("male", true) && !it.name.contains("female", true) } ?: vs.firstOrNull())?.let { tts?.voice = it } }
+                          tts?.setPitch(0.92f)
+                        }
+                        pronto.countDown()
+                      }
+                      pronto.await(15, TimeUnit.SECONDS)
+                    }
+                    val cenas = ArrayList<Cena>(); var taxa = 0; var canais = 1; var total = 0L
+                    val n = arr.length()
+                    for (i in 0 until n) {
+                      val s = arr.getJSONObject(i)
+                      val fala = s.optString("fala", " ").ifBlank { " " }
+                      val oa = if (usarOpenAI) openaiFala(fala) else null
+                      var dados: ByteArray; var tx: Int; var ch = 1
+                      if (oa != null) { dados = oa; tx = 24000 }
+                      else {
+                        val wav = File(cacheDir, "fala_${id}_$i.wav")
+                        val trava = CountDownLatch(1)
+                        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                          override fun onStart(u: String?) {}
+                          override fun onDone(u: String?) { trava.countDown() }
+                          override fun onError(u: String?) { trava.countDown() }
+                        })
+                        tts?.synthesizeToFile(fala, Bundle(), wav, "u$i")
+                        trava.await(90, TimeUnit.SECONDS)
+                        if (wav.exists() && wav.length() > 44) { val t3 = Wav.ler(wav); tx = t3.first; ch = t3.second; dados = t3.third }
+                        else { tx = 22050; dados = ByteArray(22050 * 2) }
+                        wav.delete()
+                      }
+                      if (taxa == 0) { taxa = tx; canais = ch } else if (tx != taxa) dados = reamostrar(dados, tx, taxa)
+                      val bps = taxa.toLong() * canais * 2
+                      var dur = dados.size * 1_000_000L / bps
+                      if (cenas.isNotEmpty() && total + dur + VideoMaker.GAP_US > maxUs) break
+                      if (cenas.isEmpty() && dur > maxUs - VideoMaker.GAP_US) {
+                        val alinha = canais * 2
+                        dados = dados.copyOf(((maxUs - VideoMaker.GAP_US) * bps / 1_000_000L).toInt() / alinha * alinha)
+                        dur = dados.size * 1_000_000L / bps
+                      }
+                      val png = Base64.decode(s.getString("png"), Base64.DEFAULT)
+                      val bmp = BitmapFactory.decodeByteArray(png, 0, png.size)
+                      cenas.add(Cena(bmp, fala, dados))
+                      total += dur + VideoMaker.GAP_US
+                      progresso(id, 2 + 38 * (i + 1) / n, "Narrando...")
+                    }
+                    val tmp = File(cacheDir, "video_$id.mp4")
+                    VideoMaker(w, h).gerar(cenas, taxa, canais, espec.optInt("acento", 0xF5B544), espec.optInt("cor1", 0x1B1740) or (0xFF shl 24), tmp) { p ->
+                      progresso(id, 40 + p * 60 / 100, "Montando o vídeo...")
+                    }
+                    cenas.forEach { it.fundo.recycle() }
+                    val v = ContentValues().apply {
+                      put(MediaStore.Video.Media.DISPLAY_NAME, espec.optString("titulo", "curso (IA)") + ".mp4")
+                      put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                      put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/VendedorYoYo")
+                      put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                    val u = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v) ?: throw Exception("Não consegui criar o arquivo de vídeo.")
+                    contentResolver.openOutputStream(u)?.use { out -> tmp.inputStream().use { it.copyTo(out) } }
+                    v.clear(); v.put(MediaStore.Video.Media.IS_PENDING, 0); contentResolver.update(u, v, null, null)
+                    tmp.delete(); uri = u
+                  } catch (e: Throwable) { erro = e.message ?: "Falha ao criar o vídeo" }
+                  finally { if (wl.isHeld) wl.release() }
+                  runOnUiThread { stopService(Intent(this@MainActivity, Trabalho::class.java)) }
+                  Trabalho.pronto(this@MainActivity, if (erro.isEmpty()) "Vídeo pronto! Abra o app para baixar ou postar." else "Não consegui criar o vídeo: $erro")
+                  val out = JSONObject().put("ok", erro.isEmpty()).put("uri", uri?.toString() ?: "").put("erro", erro).toString()
+                  retorno("retornoVideo", id, out)
+                }.start()
+              }
+
+              @JavascriptInterface fun bolha(on: Boolean): String {
+                val i = Intent(this@MainActivity, Bolha::class.java)
+                if (!on) { runOnUiThread { stopService(i) }; return "ok" }
+                if (!Settings.canDrawOverlays(this@MainActivity)) {
+                  runOnUiThread { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+                  return "perm"
+                }
+                runOnUiThread {
+                  if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+                  startForegroundService(i)
+                }
+                return "ok"
+              }
+
+              // ----- Bot de toques (Acessibilidade): só Chrome + Kiwify/Shopify/Cakto, só com a IA autorizada -----
+              @JavascriptInterface fun botAtivo(): Boolean = BotService.inst != null
+              @JavascriptInterface fun botConfig() {
+                runOnUiThread { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+              }
+              @JavascriptInterface fun botAbrir(url: String): String {
+                if (System.currentTimeMillis() > ate) return "bloqueado"
+                val host = try { Uri.parse(url).host?.lowercase() ?: "" } catch (e: Exception) { "" }
+                if (!url.startsWith("https://") || BotService.PERMITIDOS.none { host == it || host.endsWith(".$it") }) return "bloqueado"
+                runOnUiThread {
+                  val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                  i.setPackage("com.android.chrome")
+                  try { startActivity(i) } catch (e: Exception) { i.setPackage(null); try { startActivity(i) } catch (x: Exception) {} }
+                }
+                return "ok"
+              }
+              @JavascriptInterface fun botPasso(id: String, spec: String) {
+                runOnUiThread {
+                  val s = BotService.inst
+                  if (s == null || System.currentTimeMillis() > ate) { retorno("retornoBot", id, "sem_bot"); return@runOnUiThread }
+                  s.executar(JSONObject(spec)) { r -> retorno("retornoBot", id, r) }
+                }
+              }
+              @JavascriptInterface fun botParar() { BotService.inst?.cancelado = true }
+
+              @JavascriptInterface fun http(id: String, metodo: String, url: String, headers: String, corpo: String) {
+                Thread {
+                  val saida = try {
+                    if (System.currentTimeMillis() > ate) throw Exception("IA não autorizada. Toque em 30 min, 1 h ou 2 h no topo.")
+                    val u = URL(url)
+                    val host = u.host.lowercase()
+                    val shop = SHOP.matches(host)
+                    if (u.protocol != "https" || !(host in HOSTS || shop)) throw Exception("Destino bloqueado: $host")
+                    if (host == "public-api.kiwify.com" && metodo != "GET" && !u.path.endsWith("/oauth/token"))
+                      throw Exception("Ação bloqueada: Kiwify é somente leitura")
+                    if (host == "api.cakto.com.br" && !u.path.startsWith("/public_api/")) throw Exception("Caminho bloqueado na Cakto")
+                    if (host == "api.openai.com" && !u.path.startsWith("/v1/chat/completions")) throw Exception("Caminho bloqueado na OpenAI")
+                    if (host == "api.anthropic.com" && !u.path.startsWith("/v1/messages")) throw Exception("Caminho bloqueado na Anthropic")
+                    if (host == "generativelanguage.googleapis.com" && !u.path.startsWith("/v1beta/models/")) throw Exception("Caminho bloqueado no Google")
+                    if (host == "api.groq.com" && !u.path.startsWith("/openai/v1/")) throw Exception("Caminho bloqueado no Groq")
+                    if (shop && !u.path.startsWith("/admin/api/")) throw Exception("Caminho bloqueado na Shopify")
+                    val c = u.openConnection() as HttpURLConnection
+                    c.requestMethod = metodo; c.connectTimeout = 30000; c.readTimeout = 240000
+                    c.instanceFollowRedirects = false
+                    val hd = JSONObject(headers)
+                    hd.keys().forEach { c.setRequestProperty(it, hd.getString(it)) }
+                    if (corpo.isNotEmpty()) { c.doOutput = true; c.outputStream.use { it.write(corpo.toByteArray()) } }
+                    val s = if (c.responseCode < 400) c.inputStream else c.errorStream
+                    JSONObject().put("status", c.responseCode).put("body", s?.bufferedReader()?.readText() ?: "").toString()
+                  } catch (e: Exception) {
+                    JSONObject().put("status", 0).put("body", e.message ?: "Falha de rede").toString()
+                  }
+                  retorno("retorno", id, saida)
+                }.start()
+              }
+            }
+
+            @SuppressLint("SetJavaScriptEnabled")
+            override fun onCreate(b: Bundle?) {
+              super.onCreate(b)
+              window.statusBarColor = Color.parseColor("#0F0D1C")
+              window.navigationBarColor = Color.parseColor("#0F0D1C")
+              wv = WebView(this)
+              wv.setBackgroundColor(Color.parseColor("#0F0D1C"))
+              wv.settings.apply {
+                javaScriptEnabled = true; domStorageEnabled = true
+                allowFileAccess = false; allowContentAccess = false
+                setGeolocationEnabled(false)
+              }
+              wv.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
+              }
+              wv.addJavascriptInterface(Ponte(), "Android")
+              Bolha.wv = wv
+              setContentView(wv)
+              wv.loadUrl("file:///android_asset/index.html")
+            }
+
+            override fun onPause() { super.onPause(); wv.resumeTimers() }
+            override fun onStop() { super.onStop(); wv.resumeTimers() }
+            override fun onDestroy() { Bolha.wv = null; tts?.shutdown(); super.onDestroy() }
+            override fun onBackPressed() { moveTaskToBack(true) }
+          }
+          KT
+          cat > app/src/main/assets/index.html <<'HTML'
+          <!doctype html>
+          <html lang="pt-BR"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+          <style>
+          :root{--bg:#0F0D1C;--sf:#1A1730;--sf2:#262248;--tx:#F3F1FB;--mut:#A29EC4;--ac:#F5B544;--pe:#8B93FF;--ok:#5BD6A3;--er:#FF7A8A;--am:#FFC857}
+          *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+          html,body{height:100%;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+          #app{display:flex;flex-direction:column;height:100%}
+          header{padding:12px 16px 6px;display:flex;align-items:center;gap:10px}
+          header h1{font:700 21px Georgia,serif;letter-spacing:-.3px;line-height:1}
+          header small{display:block;color:var(--ac);font:600 11px system-ui;letter-spacing:.8px;text-transform:uppercase;margin-top:3px}
+          #aut{margin:4px 14px 0;padding:9px 12px;border-radius:14px;background:var(--sf);display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;transition:border-color .3s}
+          #aut.on{border:1px solid var(--ok)} #aut.off{border:1px solid var(--er)}
+          main{flex:1;overflow-y:auto;padding:6px 14px 14px;animation:fade .25s ease}
+          main.chat{display:flex;flex-direction:column;overflow:hidden;padding-bottom:6px}
+          #feed{flex:1;overflow-y:auto;padding:4px 0 8px;scroll-behavior:smooth}
+          nav{display:flex;background:var(--sf);border-top:1px solid var(--sf2);padding-bottom:env(safe-area-inset-bottom)}
+          nav button{flex:1;background:none;border:0;color:var(--mut);padding:9px 1px 8px;font-size:9.8px;display:flex;flex-direction:column;align-items:center;gap:3px;transition:color .2s,transform .15s}
+          nav button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+          nav button.on{color:var(--ac);font-weight:600} nav button:active{transform:scale(.92)}
+          .msg{display:flex;gap:8px;margin:10px 0;max-width:94%}
+          .msg.u{margin-left:auto;background:var(--pe);color:#0d0b1c;padding:10px 14px;border-radius:18px 18px 4px 18px;max-width:84%;word-wrap:break-word;white-space:pre-wrap}
+          .msg.a .av{flex:none;width:30px;height:30px;margin-top:2px}
+          .msg.a .bd{background:var(--sf);padding:10px 14px;border-radius:4px 18px 18px 18px;word-wrap:break-word}
+          .in{animation:up .35s cubic-bezier(.2,.8,.2,1)}
+          .step{display:flex;align-items:center;gap:10px;margin:6px 0 6px 38px;color:var(--mut);font-size:14px}
+          .step .dot{width:16px;height:16px;border-radius:50%;flex:none;border:2px solid var(--pe);border-top-color:transparent;animation:spin .8s linear infinite}
+          .step.ok .dot{animation:none;border:0;background:var(--ok)}
+          .step.err .dot{animation:none;border:0;background:var(--er)}
+          .step.run span:last-child{background:linear-gradient(90deg,var(--mut),#fff,var(--mut));background-size:200% 100%;-webkit-background-clip:text;color:transparent;animation:shine 1.8s linear infinite}
+          .ask{margin:10px 0 10px 38px;padding:14px;border-radius:16px;background:var(--sf);border:1px solid var(--sf2)}
+          .ask.open{border-color:var(--am);animation:glow 1.6s ease-in-out infinite}
+          .ask .ah{font:700 16px Georgia,serif;color:var(--am);margin-bottom:4px}
+          .dots{display:flex;gap:5px;padding:6px 4px} .dots i{width:7px;height:7px;border-radius:50%;background:var(--mut);animation:bounce 1s infinite} .dots i:nth-child(2){animation-delay:.15s} .dots i:nth-child(3){animation-delay:.3s}
+          .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0;scrollbar-width:none} .chips::-webkit-scrollbar{display:none}
+          .chip{flex:none;background:var(--sf2);border-radius:20px;padding:7px 13px;font-size:13.5px;color:var(--tx);transition:transform .15s}
+          .chip:active{transform:scale(.94)} .chip.on{background:var(--ac);color:#241a00;font-weight:600}
+          .chip.st{background:var(--er);color:#2a0008;font-weight:600} .chip.go2{background:var(--ok);color:#042a1b;font-weight:600}
+          .bar{display:flex;gap:8px;padding:6px 0 0;align-items:flex-end}
+          textarea,input,select{width:100%;background:var(--sf);color:var(--tx);border:1px solid var(--sf2);border-radius:14px;padding:12px;font:inherit;outline:0;transition:border-color .2s}
+          textarea:focus,input:focus,select:focus{border-color:var(--pe)} textarea{resize:none;max-height:120px}
+          button{font:inherit;transition:transform .12s,opacity .2s} button:active{transform:scale(.95)}
+          button.go{background:var(--ac);color:#241a00;border:0;border-radius:14px;padding:12px 16px;font-weight:700;font-size:15px}
+          button.go:disabled{opacity:.5}
+          button.one{background:linear-gradient(135deg,#F5B544,#FFD98C);color:#241a00;border:0;border-radius:14px;padding:12px 16px;font-weight:800;font-size:15px;box-shadow:0 6px 18px #f5b54455}
+          button.sec{background:var(--sf2);color:var(--tx);border:0;border-radius:11px;padding:9px 12px;font-size:14px}
+          button.stop{background:var(--er);color:#2a0008;border:0;border-radius:14px;padding:12px 16px;font-weight:700}
+          .card{background:var(--sf);border-radius:18px;padding:16px;margin:10px 0;animation:up .35s ease}
+          .card h3{font:700 18px Georgia,serif;margin-bottom:4px}
+          .mut{color:var(--mut);font-size:14px}
+          .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+          label{display:block;margin:14px 0 6px;font-weight:600}
+          .price{color:var(--ac);font:700 24px Georgia,serif}
+          .err{color:var(--er)} .ok{color:var(--ok)}
+          details{margin-top:8px} summary{padding:8px 0;font-weight:600}
+          .capa{width:100%;border-radius:14px;display:block;margin-bottom:12px;box-shadow:0 10px 28px #0008}
+          .sl{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 0}
+          .sd{flex:none;width:82%;aspect-ratio:16/9;border-radius:12px;padding:12px 14px;scroll-snap-align:start;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+          .sd b{font:700 16px Georgia,serif} .sd ul{padding-left:18px;font-size:12.5px;opacity:.92} .sd small{opacity:.6}
+          .badge{display:inline-block;background:var(--sf2);color:var(--mut);font-size:11px;font-weight:700;letter-spacing:.5px;padding:3px 9px;border-radius:8px}
+          .link{word-break:break-all;color:var(--pe);font-size:13.5px}
+          .pill{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)} .pill i{width:9px;height:9px;border-radius:50%;background:#9E9E9E}
+          @keyframes fade{from{opacity:0}} @keyframes up{from{opacity:0;transform:translateY(12px)}}
+          @keyframes spin{to{transform:rotate(360deg)}} @keyframes shine{to{background-position:-200% 0}}
+          @keyframes bounce{50%{transform:translateY(-5px);opacity:.5}}
+          @keyframes glow{50%{box-shadow:0 0 0 4px #ffc85722}}
+          @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+          </style></head><body>
+          <div id="app">
+            <header><div id="logo"></div><div><h1>Vendedor YoYo</h1><small>Cria · Aprova · Vende</small></div><div id="pill" class="pill"></div></header>
+            <div id="aut"></div>
+            <main id="main"></main>
+            <nav id="nav"></nav>
+          </div>
+          <script>
+          const $=s=>document.querySelector(s);
+          const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+          const fmtT=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+          const A=window.Android;
+          const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}};
+          const S={tab:'chat',feed:ld('feed',[]),web:true,busy:false,cursos:ld('cursos',[]),videos:ld('videos',[]),renda:ld('renda',{}),fila:ld('fila',[]),job:ld('job',null),mem:ld('mem',[]),rodando:false,loop:false,loja:'',modo:'chat',aceitaTodas:false,lastNew:null};
+          S.feed.forEach(m=>{if(m.t==='ask'&&m.est==='aberto')m.est='expirado';if(m.t==='step'&&m.st==='run')m.st='err'});
+          const save=()=>{try{localStorage.setItem('cursos',JSON.stringify(S.cursos));localStorage.setItem('videos',JSON.stringify(S.videos));localStorage.setItem('feed',JSON.stringify(S.feed.slice(-80)));localStorage.setItem('fila',JSON.stringify(S.fila));localStorage.setItem('job',JSON.stringify(S.job));localStorage.setItem('mem',JSON.stringify(S.mem));localStorage.setItem('renda',JSON.stringify(S.renda))}catch(e){}};
+          // Logo: pilha de dinheiro cartoon com moeda em destaque e um anel dourado (identidade "YoYo").
+          const LOGO=(w=34)=>`<svg viewBox="0 0 100 100" width="${w}" height="${w}"><ellipse cx="50" cy="90" rx="38" ry="6" fill="#0005"/><circle cx="78" cy="16" r="9" fill="none" stroke="#F5B544" stroke-width="3"/><circle cx="78" cy="16" r="5" fill="#FFC857"/><g stroke="#123F18" stroke-width="3.3" stroke-linejoin="round"><rect x="8" y="61" width="84" height="22" rx="7" fill="#2E9E3E"/><rect x="8" y="48" width="84" height="22" rx="7" fill="#3DBA4C"/><rect x="8" y="35" width="84" height="22" rx="7" fill="#2E9E3E"/><rect x="8" y="22" width="84" height="22" rx="7" fill="#7EE878"/><circle cx="50" cy="33" r="10" fill="#FFF3C4"/></g><path d="M50 26 L52.4 31 L58 31.8 L54 35.8 L55 41.4 L50 38.6 L45 41.4 L46 35.8 L42 31.8 L47.6 31 Z" fill="#F5B544"/></svg>`;
+          $('#logo').innerHTML=LOGO(38);
+
+          // ---------- Autorização ----------
+          const auth=()=>A.restante()>0;
+          const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+          let rPrev=0;
+          function autBar(){const r=A.restante(),el=$('#aut');
+            if(rPrev>0&&r===0){S.rodando=false;estado();post('ai','A autorização expirou e eu parei. Autorize de novo para continuar.')}rPrev=r;
+            el.className=r>0?'on':'off';
+            el.innerHTML=r>0?`<span class="ok"><b>IA autorizada</b> · ${fmt(r)}</span><button class="sec" style="margin-left:auto" onclick="autorizar(0)">Revogar</button>`
+              :`<span class="err"><b>IA desligada</b></span><span style="margin-left:auto;display:flex;gap:6px"><span class="chip" onclick="autorizar(30)">30 min</span><span class="chip" onclick="autorizar(60)">1 h</span><span class="chip" onclick="autorizar(120)">2 h</span></span>`}
+          function autorizar(m){A.autorizar(m);if(!m){S.rodando=false;Object.keys(ASK).forEach(i=>fechaAsk(i,'parou'))}autBar();estado();toast(m?'IA autorizada por '+m+' min':'IA desligada')}
+          setInterval(autBar,1000);
+
+          // ---------- Estado e controle (a bolinha chama window.ctl) ----------
+          const hasAsk=()=>S.feed.some(m=>m.t==='ask'&&m.est==='aberto');
+          function ctlBar(){const e=$('#ctl');if(!e)return;const a=S.rodando||S.job||S.fila.length;
+            e.innerHTML=a?`<span class="chip st" onclick="ctl('stop')">⏸ Parar</span><span class="chip go2" onclick="ctl('continue')">▶ Continuar</span>`:''}
+          function estado(){const k=hasAsk()?'aguardando':S.rodando?'rodando':(S.fila.length||S.job?'parado':'ocioso');A.estado(k);const P={aguardando:['#FFC107','Aguardando você'],rodando:['#00E676','Trabalhando'],parado:['#FF5252','Parado'],ocioso:['#9E9E9E','Ocioso']}[k];const e=$('#pill');if(e)e.innerHTML=`<i style="background:${P[0]}"></i>${P[1]}`;ctlBar()}
+          window.ctl=a=>{
+            if(a==='stop'){S.rodando=false;try{A.botParar()}catch(e){}Object.keys(ASK).forEach(i=>fechaAsk(i,'parou'));say('Parando ao fim da etapa atual...');estado()}
+            if(a==='continue'){if(!S.fila.length&&!S.job)return toast('Nada para continuar');loop()}};
+
+          // ---------- Feed (chat que mostra tudo o que a IA faz) ----------
+          let fid=0;
+          function post(t,txt,x={}){const m={id:Date.now().toString(36)+(fid++),t,txt,...x};S.feed.push(m);S.lastNew=m.id;save();renderFeed();return m}
+          const etapa=txt=>{const m=post('step',txt,{st:'run'});S.cur=m;return m};
+          const fim=(m,st)=>{m.st=st;save();renderFeed()};
+          function say(t){if(S.cur&&S.cur.st==='run'){S.cur.txt=t;renderFeed()}}
+          const PLAT={kiwify:'Kiwify',shopify:'Shopify',cakto:'Cakto'};
+          function itemHTML(m){const c=m.id===S.lastNew?' in':'';
+            if(m.t==='u')return `<div class="msg u${c}">${esc(m.txt)}</div>`;
+            if(m.t==='ai')return `<div class="msg a${c}"><div class="av">${LOGO(30)}</div><div class="bd">${fmtT(m.txt)}${(m.bt||[]).length?`<div class="row">${m.bt.map(b=>`<button class="sec" onclick="acao('${b[1]}')">${esc(b[0])}</button>`).join('')}</div>`:''}</div></div>`;
+            if(m.t==='step')return `<div class="step ${m.st}${c}"><span class="dot"></span><span>${esc(m.txt)}</span></div>`;
+            if(m.opts){const lbl=(m.opts.find(o=>o[1]===m.est)||[])[0]||({parou:'Interrompido',expirado:'Expirou'}[m.est])||m.est;
+                        return `<div class="ask${m.est==='aberto'?' open':''}${c}"><div class="ah">${esc(m.titulo)}</div><div class="mut">${fmtT(m.txt)}</div>${m.est==='aberto'?`<div class="row">${m.opts.map((o,i)=>`<button class="${i===0?'go':'sec'}" onclick="resp('${m.id}','${o[1]}')">${esc(o[0])}</button>`).join('')}</div>`:`<div class="row"><span class="chip on">${esc(lbl)}</span></div>`}</div>`}
+                      if(m.plat){return `<div class="ask${m.est==='aberto'?' open':''}${c}"><div class="ah">${esc(m.titulo)}</div><div class="mut">${fmtT(m.txt)}</div>${m.est==='aberto'?`<div class="row"><button class="go" onclick="resp('${m.id}','kiwify')">Kiwify</button><button class="go" onclick="resp('${m.id}','shopify')">Shopify</button><button class="one" onclick="resp('${m.id}','cakto')">Cakto</button></div>`:`<div class="row"><span class="chip on">${PLAT[m.est]||m.est}</span></div>`}</div>`}
+            const ab=m.est==='aberto',lb={ok:'Aceito',all:'Aceito (todas as etapas)',no:'Recusado',idea:'Aceito com a sua ideia',expirado:'Expirou',parou:'Interrompido'}[m.est]||'';
+            return `<div class="ask${ab?' open':''}${c}"><div class="ah">${esc(m.titulo)}</div><div class="mut">${fmtT(m.txt)}</div>${ab?`<div class="row"><button class="go" onclick="resp('${m.id}','ok')">Aceitar</button><button class="stop" onclick="resp('${m.id}','no')">Recusar</button><button class="sec" onclick="resp('${m.id}','idea')">Dar ideia</button><button class="sec" onclick="resp('${m.id}','all')">Aceitar todas</button></div>`:`<div class="row"><span class="chip ${m.est==='no'||m.est==='parou'?'':'on'}">${lb}</span></div>`}</div>`}
+          function renderFeed(){const f=$('#feed');if(!f)return;const fim_=f.scrollTop+f.clientHeight>=f.scrollHeight-90;
+            f.innerHTML=S.feed.map(itemHTML).join('')+((S.busy||(S.rodando&&!hasAsk()))?`<div class="msg a"><div class="av">${LOGO(30)}</div><div class="bd"><div class="dots"><i></i><i></i><i></i></div></div></div>`:'');
+            if(fim_||S.lastNew)f.scrollTop=f.scrollHeight;clearTimeout(S.nt);S.nt=setTimeout(()=>S.lastNew=null,700)}
+
+          // ---------- Aprovação por etapa ----------
+          const ASK={};
+          function fechaAsk(id,est,ideia){const m=S.feed.find(x=>x.id===id);if(!m||m.est!=='aberto')return;m.est=est;save();const r=ASK[id];delete ASK[id];renderFeed();estado();r&&r({ok:est!=='no'&&est!=='parou',est,ideia})}
+          function resp(id,a){if(a==='idea'){$('#in').focus();return toast('Escreva sua ideia abaixo e envie')}if(a==='all')S.aceitaTodas=true;fechaAsk(id,a)}
+          function pedir(titulo,txt){if(S.aceitaTodas)return Promise.resolve({ok:true});
+            return new Promise(res=>{const m=post('ask',txt,{titulo,est:'aberto'});ASK[m.id]=res;estado()})}
+          function pedirOpcoes(titulo,txt,opts){return new Promise(res=>{const m=post('ask',txt,{titulo,est:'aberto',opts});ASK[m.id]=p=>res(p.est==='parou'?null:p.est);estado()})}
+                    function pedirPlataforma(titulo,txt){return new Promise(res=>{const m=post('ask',txt,{titulo,est:'aberto',plat:true});ASK[m.id]=p=>res(p.est);estado()})}
+
+          // ---------- Cérebro (memória) ----------
+          const memAdd=t=>{t=String(t).slice(0,220);if(!S.mem.includes(t)){S.mem.push(t);S.mem=S.mem.slice(-40);save()}};
+
+          // ---------- Rede ----------
+          const pend={};
+          window.retorno=(id,t)=>{const p=pend[id];delete pend[id];let r;try{r=JSON.parse(t)}catch(e){r={status:0,body:String(t)}}p(r)};
+          const http=(m,u,h={},b='')=>new Promise(ok=>{const id=Math.random().toString(36).slice(2);pend[id]=ok;A.http(id,m,u,JSON.stringify(h),b)});
+
+          // ---------- Detecção automática do provedor pela chave ----------
+          const hasChave=()=>!!A.ler('chave');
+          function provedor(k){
+            if(/^sk-ant-/.test(k))return'anthropic';
+            if(/^AIza/.test(k))return'google';
+            if(/^gsk_/.test(k))return'groq';
+            if(/^sk-/.test(k))return'openai';
+            return'openai'}
+          const NOME={openai:'OpenAI (ChatGPT)',anthropic:'Anthropic (Claude)',google:'Google (Gemini)',groq:'Groq (Llama)'};
+
+          // ---------- IA ----------
+          const SYS=`Você é o Vendedor YoYo, estrategista sênior e criador de infoprodutos para o mercado brasileiro, com mentalidade de produto e copywriting honesto.
+          Método: 1) entenda o público e as dores reais; 2) ache lacunas e um ângulo original; 3) estruture do básico ao resultado prático; 4) cada aula segue: gancho, conceito, exemplo real, prática, resumo; 5) venda com clareza (problema, solução, prova possível, garantia, chamada), sem exagero.
+          Seja específico; evite generalidades; pense antes de responder e revise o próprio texto.
+          Regras: nunca copie conteúdo de terceiros, use tendências só como inspiração. Não invente fatos, números, estudos, experiência nem depoimentos; se não souber, diga. Não prometa ganhos garantidos. Em saúde, finanças e jurídico, só conteúdo educacional com aviso. Cursos custam de R$ 10 a R$ 50. Responda em português do Brasil.`;
+          const sys=()=>SYS+(S.mem.length?'\n\nMemória do usuário e aprendizados (respeite):\n- '+S.mem.slice(-12).join('\n- ').slice(0,1500):'');
+          async function ia(msgs){
+            const k=A.ler('chave');if(!k)return iaOff(msgs);
+            const prov=provedor(k);
+            if(prov==='anthropic'){
+              const r=await http('POST','https://api.anthropic.com/v1/messages',{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01'},
+                JSON.stringify({model:'claude-3-5-haiku-20241022',max_tokens:3000,system:sys(),messages:msgs.map(m=>({role:m.role==='assistant'?'assistant':'user',content:m.content}))}));
+              if(r.status===0)throw new Error(r.body);if(r.status<200||r.status>=300)throw new Error('Anthropic '+r.status+': '+String(r.body).slice(0,160));
+              return JSON.parse(r.body).content[0].text}
+            if(prov==='google'){
+              const contents=msgs.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));
+              const r=await http('POST',`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${k}`,{'content-type':'application/json'},
+                JSON.stringify({contents,systemInstruction:{parts:[{text:sys()}]}}));
+              if(r.status===0)throw new Error(r.body);if(r.status<200||r.status>=300)throw new Error('Google '+r.status+': '+String(r.body).slice(0,160));
+              return JSON.parse(r.body).candidates[0].content.parts[0].text}
+            const url=prov==='groq'?'https://api.groq.com/openai/v1/chat/completions':'https://api.openai.com/v1/chat/completions';
+            const modelo=prov==='groq'?'llama-3.3-70b-versatile':(A.ler('omod')||'gpt-4o-mini');
+            const r=await http('POST',url,{'Content-Type':'application/json',Authorization:'Bearer '+k},JSON.stringify({model:modelo,messages:[{role:'system',content:sys()},...msgs]}));
+            if(r.status===0)throw new Error(r.body);if(r.status<200||r.status>=300)throw new Error(NOME[prov]+' '+r.status+': '+String(r.body).slice(0,160));
+            try{return JSON.parse(r.body).choices[0].message.content}catch(e){throw new Error('Resposta inesperada de '+NOME[prov]+'.')}}
+          const pj=t=>{const m=String(t).match(/\{[\s\S]*\}/);if(!m)throw new Error('sem json');return JSON.parse(m[0])};
+          async function iaJson(p){let h=[{role:'user',content:p+'\n\nResponda SOMENTE com JSON válido, sem texto fora do JSON.'}],t;
+            for(let i=0;i<3;i++){t=await ia(h);try{return pj(t)}catch(e){h=[...h,{role:'assistant',content:t},{role:'user',content:'Seu JSON estava inválido. Reenvie SOMENTE o JSON corrigido e completo.'}]}}
+            throw new Error('A IA não devolveu JSON válido.')}
+
+          // ---------- Off-AI: gera tudo localmente, sem nenhuma chave, usando a pesquisa real ----------
+          const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+          function linhasPesq(pesq){return String(pesq).split('\n').filter(l=>l.startsWith('- ')).map(l=>l.slice(2)).filter(l=>l.length>3)}
+          async function iaOff(){return'(Off-AI não responde perguntas livres; use o fluxo de Criar curso ou cadastre uma chave em Ajustes para conversar livremente.)'}
+          function offEstrategia(tema,pesq){
+            const L=linhasPesq(pesq),t=cap(tema);
+            const dores=(L.length?L:[`dificuldade para começar com ${tema}`,`falta de um passo a passo claro sobre ${tema}`]).slice(0,5).map(cap);
+            const preco=[19,29,35,45][Math.abs(tema.length*7)%4];
+            return{publico:`Pessoas iniciantes e intermediárias que buscam ${tema} e querem um caminho prático, sem enrolação.`,
+              nivel:'iniciante a intermediário',dores,lacunas:dores.slice(0,3).map(d=>'Falta de material objetivo sobre: '+d),
+              angulo:`Um método direto e sequencial para ${tema}, com exercícios práticos em cada etapa, sem depender de teoria longa.`,
+              titulos:[`${t}: Guia Prático do Zero`,`Domine ${t} em Etapas Simples`,`${t} na Prática`,`Método Direto: ${t}`,`${t} Sem Complicação`],
+              titulo_escolhido:`${t}: Guia Prático do Zero`,subtitulo:`Um caminho claro e direto para aprender ${tema}, com exercícios em cada etapa.`,
+              promessa:`Você vai sair com uma base prática sobre ${tema} e exercícios para aplicar logo. Resultado depende da sua prática; sem promessa de ganho.`,
+              preco,nota_nicho:Math.min(10,Math.max(4,L.length?Math.round(L.length/4):5)),riscos:'Conteúdo educacional; nenhuma garantia de resultado financeiro.'}}
+          function offOutline(estr,tema){const d=estr.dores;
+            return{modulos:[
+              {nome:'Fundamentos',objetivo:'Entender a base antes de praticar',aulas:[`O que é ${tema} e por onde começar`,`Erros comuns ao lidar com ${d[0]||tema}`,'Ferramentas e preparação inicial']},
+              {nome:'Aplicação Prática',objetivo:'Colocar a mão na massa',aulas:[`Passo a passo prático de ${tema}`,`Como resolver: ${d[1]||'o problema mais comum'}`,'Exercício guiado completo']},
+              {nome:'Resultados e Próximos Passos',objetivo:'Consolidar e avançar',aulas:['Como revisar e corrigir o que não funcionou','Checklist final de qualidade','Para onde ir depois deste curso']}]}}
+          function offAula(titulo,tema){
+                      const h=Math.abs([...titulo].reduce((a,c)=>(a*31+c.charCodeAt(0))|0,7))%3;
+                      const gancho=[`Você já travou em "${titulo}"? Hoje vamos destravar isso, passo a passo.`,`Se "${titulo}" parece complicado, respire: vou simplificar em poucos minutos.`,`Antes de começar, uma pergunta: o que mais te atrapalha em "${titulo}"? Guarde essa resposta.`][h];
+                      const exemplo=[`Pegue o menor passo possível de "${titulo}" e execute hoje, cronometrando o tempo gasto; isso mostra onde está a real dificuldade.`,`Imagine uma situação simples do seu dia a dia ligada a ${tema} e aplique "${titulo}" nela, anotando cada decisão.`,`Compare duas formas de fazer "${titulo}" e escreva em uma frase qual funcionou melhor e por quê.`][h];
+                      const pratica=[`Anote 3 tentativas, o que funcionou e o que travou, e repita ajustando só uma variável por vez.`,`Faça uma versão pequena agora, revise com calma e corrija o primeiro erro que encontrar.`,`Defina um mini objetivo de 10 minutos, execute e registre o resultado em duas linhas.`][h];
+                      return{titulo,resumo:`Aula prática sobre ${titulo.toLowerCase()}.`,
+                        roteiro:`Gancho: ${gancho}\n\nConceito: dentro de ${tema}, este tema aparece sempre que alguém tenta sair do básico sem um guia. A ideia aqui é simplificar, dividindo o problema em partes pequenas e testáveis.\n\nExemplo prático: ${exemplo}\n\nPrática: ${pratica}\n\nResumo: o ganho vem da repetição com ajuste, não da teoria. Guarde suas anotações para a próxima aula.`,
+                        exercicio:`Aplique "${titulo}" em uma situação real sua hoje e anote o resultado em 3 frases.`}}
+                    function offVenda(estr,outline,tema){
+            const beneficios=outline.modulos.map(m=>'Você vai aprender: '+m.nome.toLowerCase());
+            return{pagina_vendas:`${estr.titulo_escolhido}\n\n${estr.promessa}\n\nSe você sente ${(estr.dores[0]||'dificuldade com '+tema).toLowerCase()}, este curso foi feito para te dar um caminho prático, direto e sem enrolação.\n\nO que você vai aprender:\n- ${beneficios.join('\n- ')}\n\nPara quem é: ${estr.publico}\n\nGarantia: 7 dias para pedir reembolso se não fizer sentido para você.\n\nComece hoje e dê o próximo passo em ${tema}.`,
+              faq:[{p:'Preciso de experiência prévia?',r:'Não, o curso começa do básico.'},{p:'Quanto tempo leva para concluir?',r:'No seu ritmo; o conteúdo é dividido em etapas curtas.'},{p:'Tem garantia?',r:'Sim, 7 dias.'},{p:'O curso garante resultado financeiro?',r:'Não. É conteúdo educacional; o resultado depende da sua prática.'},{p:'Como recebo o acesso?',r:'Pela plataforma onde você comprou.'}],
+              anuncios:[`Quer aprender ${tema} do jeito prático? ${estr.titulo_escolhido} por R$ ${estr.preco}.`,`Cansado de teoria sobre ${tema}? Esse curso é só prática. Link na bio.`,`${estr.titulo_escolhido}: um passo de cada vez, sem enrolação.`],
+              bonus:['Checklist de ação em PDF','Planilha de acompanhamento de progresso','Lista de próximos passos após o curso']}}
+          const ICONES=['grafico','livro','raio','alvo','moeda','check'];
+          function offExtra(estr,outline,tema){
+            const idx=Math.abs(tema.length)%ICONES.length;
+            const capa={cor1:'#1B1740',cor2:'#3A2E8F',acento:'#F5B544',selo:'PASSO A PASSO',icone:ICONES[idx],titulo_capa:estr.titulo_escolhido.split(':')[0].slice(0,30)};
+            const slides=[{titulo:estr.titulo_escolhido,pontos:[estr.subtitulo],fala:`Bem-vindo ao curso ${estr.titulo_escolhido}.`},
+              {titulo:'O problema',pontos:estr.dores.slice(0,3),fala:'Estas são as dificuldades mais comuns que vamos resolver.'},
+              {titulo:'A promessa',pontos:[estr.promessa],fala:estr.promessa},
+              {titulo:'O método',pontos:[estr.angulo],fala:'Este é o método que vamos seguir, passo a passo.'},
+              ...outline.modulos.map(m=>({titulo:m.nome,pontos:m.aulas,fala:'Neste módulo, '+m.objetivo.toLowerCase()+'.'})),
+              {titulo:'Bônus inclusos',pontos:['Checklist de ação','Planilha de acompanhamento','Lista de próximos passos'],fala:'Você também recebe estes bônus.'},
+              {titulo:'Para quem é',pontos:[estr.publico],fala:'Este curso é para você que busca um caminho prático.'},
+              {titulo:'Comece agora',pontos:[`R$ ${estr.preco} · Garantia de 7 dias`],fala:'Garanta o seu acesso agora e comece hoje mesmo.'}];
+            return{capa,slides}}
+
+          // ---------- Pesquisa gratuita (sem chave nenhuma): Google Suggest + Wikipédia ----------
+          async function sugestoes(q){const r=await http('GET','https://suggestqueries.google.com/complete/search?client=firefox&hl=pt-BR&q='+encodeURIComponent(q));try{return JSON.parse(r.body)[1]||[]}catch(e){return[]}}
+          async function wiki(q){const r=await http('GET','https://pt.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=3&srsearch='+encodeURIComponent(q));
+            try{return JSON.parse(r.body).query.search.map(s=>s.title+': '+s.snippet.replace(/<[^>]+>/g,'')).join('\n')}catch(e){return''}}
+          async function pesquisar(t){
+            const qs=[t,'como '+t,'curso de '+t,t+' para iniciantes','melhor '+t,'quanto custa '+t,t+' passo a passo','erros em '+t,'por que '+t];
+            const s=[...new Set((await Promise.all(qs.map(sugestoes))).flat())].slice(0,45);
+            return `Buscas reais no Google Brasil (mostram demanda e dúvidas):\n- ${s.join('\n- ')}\n\nContexto (Wikipédia):\n${await wiki(t)}`}
+
+          // ---------- Produção em etapas, cada uma com a sua aprovação ----------
+          const PARADO=new Error('parado'),RECUSOU=new Error('recusou');
+          const gate=()=>{if(!S.rodando)throw PARADO};
+          const sj=()=>save();
+          const idt=j=>(j.ideias&&j.ideias.length)?'\nIdeias do usuário para incorporar: '+j.ideias.join(' | '):'';
+          async function passo(j,k,titulo,desc,fn){
+            if(j[k])return;gate();
+            const r=await pedir(titulo,desc);if(!r.ok)throw r.est==='no'?RECUSOU:PARADO;
+            if(r.ideia){j.ideias=[...(j.ideias||[]),r.ideia];memAdd('Ideia do usuário ('+j.tema+'): '+r.ideia)}
+            const m=etapa(titulo+'...');
+            try{j[k]=await fn(idt(j));fim(m,'ok');sj()}catch(e){fim(m,'err');throw e}}
+          async function produzir(){
+            const j=S.job;
+
+            await passo(j,'pesq','Pesquisar a demanda',`Vou consultar as buscas reais do Google Brasil e a Wikipédia sobre **${j.tema}**.`,()=>pesquisar(j.tema));
+            await passo(j,'estr','Estratégia e ângulo original','Vou definir público, dores, ângulo, título e preço (R$ 10 a R$ 50).',id=>hasChave()?iaJson(`Tema: ${j.tema}\n${j.pesq}${id}\n\nFaça a estratégia de um curso ORIGINAL. Formato:
+          {"publico":"","nivel":"","dores":["","","","",""],"lacunas":["","",""],"angulo":"","titulos":["","","","",""],"titulo_escolhido":"","subtitulo":"","promessa":"(sem garantia de ganhos)","preco":29,"nota_nicho":0,"riscos":""} Preço entre 10 e 50.`):Promise.resolve(offEstrategia(j.tema,j.pesq)));
+            await passo(j,'outline','Estrutura do curso',`Vou montar os módulos e aulas de **${j.estr.titulo_escolhido}**.`,id=>hasChave()?iaJson(`Curso: ${j.estr.titulo_escolhido}\nPúblico: ${j.estr.publico}\nDores: ${(j.estr.dores||[]).join('; ')}${id}\n\nFormato: {"modulos":[{"nome":"","objetivo":"","aulas":["","",""]}]} com 3 módulos de 3 aulas.`):Promise.resolve(offOutline(j.estr,j.tema)));
+            await passo(j,'aulas','Escrever as aulas',`Vou escrever o conteúdo de ${j.outline.modulos.length} módulos.`,async id=>{
+              j.mods=j.mods||[];const n=j.outline.modulos.length;
+              for(let i=j.mods.length;i<n;i++){gate();say(`Escrevendo o módulo ${i+1} de ${n}...`);const m=j.outline.modulos[i];
+                if(hasChave())j.mods.push(await iaJson(`Curso: ${j.estr.titulo_escolhido}\nMódulo ${i+1}: ${m.nome}. Objetivo: ${m.objetivo}\nAulas: ${m.aulas.join(' | ')}${id}\n\nFormato: {"nome":"${m.nome.replace(/"/g,"'")}","aulas":[{"titulo":"","resumo":"","roteiro":"(200-350 palavras)","exercicio":""}]}`));
+                else j.mods.push({nome:m.nome,aulas:m.aulas.map(a=>offAula(a,j.tema))});
+                if(hasChave())await melhorar(j.mods[i],j);sj()}return 1});
+            await passo(j,'venda','Página de vendas, FAQ e anúncios','Vou escrever a copy, o FAQ, anúncios e bônus.',async id=>{
+              if(!hasChave())return offVenda(j.estr,j.outline,j.tema);
+              const v=await iaJson(`Curso: ${j.estr.titulo_escolhido}\nPúblico: ${j.estr.publico}\nDores: ${(j.estr.dores||[]).join('; ')}\nPromessa: ${j.estr.promessa}${id}\n\nFormato: {"pagina_vendas":"","faq":[{"p":"","r":""}],"anuncios":["","",""],"bonus":["","",""]} com 5 perguntas no FAQ.`);
+              try{const t=await ia([{role:'user',content:`Revise removendo promessas exageradas e garantias de ganho, mantendo persuasivo e honesto. Devolva SOMENTE o texto revisado.\n\n${v.pagina_vendas}`}]);if(t.length>200)v.pagina_vendas=t}catch(e){}
+              return v});
+            await passo(j,'extra','Capa e slides','Vou criar a capa e um roteiro de slides.',async id=>hasChave()?{
+                capa:await iaJson(`Curso: ${j.estr.titulo_escolhido}${id}\nFormato: {"cor1":"#1B1740","cor2":"#3A2E8F","acento":"#F5B544","selo":"(até 3 palavras)","icone":"grafico|livro|raio|alvo|moeda|check","titulo_capa":"(até 6 palavras)"}`),
+                slides:(await iaJson(`Curso: ${j.estr.titulo_escolhido}\nMódulos: ${j.outline.modulos.map(m=>m.nome).join('; ')}${id}\nCrie 10 slides (capa, problema, promessa, método, módulos, bônus, para quem é, chamada). Formato: {"slides":[{"titulo":"","pontos":["","",""],"fala":"(1-2 frases)"}]}`)).slides||[]}
+              :offExtra(j.estr,j.outline,j.tema));
+            let c=S.cursos.find(z=>z.id===j.cid);const e=j.estr,v=j.venda,x=j.extra;if(!c)c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,4),tema:j.tema,data:new Date().toLocaleDateString('pt-BR'),chk:[],titulo:e.titulo_escolhido,subtitulo:e.subtitulo,publico:e.publico,promessa:e.promessa,preco:e.preco,nota:e.nota_nicho,modulos:j.mods,bonus:v.bonus,pagina_vendas:v.pagina_vendas,faq:v.faq,anuncios:v.anuncios,capa:x.capa,slides:x.slides};
+            if(!j.cid){S.cursos.unshift(c);j.cid=c.id;save()}
+            if(!j.avisou){j.avisou=1;post('ai',`Curso pronto: **${c.titulo}**\nPreço sugerido: R$ ${preco(c)}. Capa, slides, página de vendas e anúncios estão em Cursos. Também dá para gerar vídeos no Estúdio.`,{bt:[['Ver curso','ver:']]})}
+                      if(!j.pubfeito){await publicarFluxo(c);j.pubfeito=1;sj()}
+            if(hasChave())try{const l=await iaJson(`Curso criado: ${c.titulo} (tema ${j.tema}).\nEscreva 2 aprendizados curtos. Formato: {"licoes":["",""]}`);(l.licoes||[]).slice(0,2).forEach(t=>memAdd('Aprendizado: '+t))}catch(x){}}
+          async function loop(){S.rodando=true;if(S.loop){estado();return}S.loop=true;estado();renderFeed();
+            try{while(S.fila.length&&S.rodando){if(!S.job){S.job={tema:S.fila[0]};sj()}
+                await produzir();S.fila.shift();S.job=null;sj()}
+              if(!S.fila.length)post('ai','Terminei tudo que estava na fila.')}
+            catch(e){post('ai',e===PARADO?'Parei. Toque em Continuar quando quiser que eu siga de onde parei.':e===RECUSOU?'Ok, não fiz essa etapa. Mande uma ideia ou toque em Continuar.':'Tive um erro: '+e.message+'. Toque em Continuar para tentar de novo.')}
+            S.loop=false;S.rodando=false;estado();renderFeed()}
+          function iniciar(temas){S.aceitaTodas=false;S.fila.push(...temas);sj();post('ai',`Certo! Vou criar ${temas.length>1?temas.length+' cursos':'o curso'}. Antes de cada etapa eu peço a sua aprovação.`);loop()}
+          async function auto(n){S.busy=true;renderFeed();
+            try{const sem=['como ganhar dinheiro com','curso online de','aprender','como começar a','melhor forma de'];
+              const c=[...new Set((await Promise.all(sem.map(sugestoes))).flat())].filter(x=>x.length>12).sort(()=>Math.random()-.5).slice(0,14);
+              if(!c.length)throw new Error('Não consegui buscar temas agora.');
+              let t;if(hasChave()){const r=await iaJson(`Candidatos:\n- ${c.join('\n- ')}\n\nEscolha os ${n} melhores para um curso de R$ 10 a R$ 50 (demanda clara, baixo risco, sem dinheiro fácil/saúde/jurídico). Formato: {"escolhidos":["",...]}`);t=(r.escolhidos||c).slice(0,n)}else t=c.slice(0,n);
+              S.busy=false;renderFeed();
+              const a=await pedir('Escolher os temas','Escolhi estes temas pelo maior potencial:\n- '+t.join('\n- '));
+              if(!a.ok)return post('ai','Tudo bem, não vou produzir esses temas.');
+              if(a.ideia)t=[a.ideia,...t].slice(0,n);iniciar(t)}
+            catch(e){post('ai','Erro: '+e.message)}S.busy=false;renderFeed()}
+
+          // ---------- Afiliação ----------
+          async function afil(modo,entrada){
+            const perfil=localStorage.getItem('perfil')||'';
+            const base=`Perfil REAL do afiliado (use só isto; nunca invente experiência, resultados, números; onde faltar, escreva [PREENCHER]):\n${perfil||'(não informado)'}\n\n`;
+            const T={afil_pedido:`Produto/produtor: ${entrada}\nEscreva: (1) mensagem curta e profissional pedindo afiliação; (2) plano de divulgação honesto; (3) respostas prontas sobre métodos e volume esperado.`,
+              afil_resp:`Mensagem do produtor:\n"${entrada}"\nEscreva uma resposta profissional e experiente, explicando os métodos de divulgação com base só no perfil, sem exagero.`,
+              afil_kit:`Produto: ${entrada}\nCrie: 5 posts, 3 roteiros de vídeo curto, 1 e-mail e 3 respostas para objeções. Sem escassez falsa nem depoimentos inventados.`}[modo];
+            if(!hasChave())return post('ai','A afiliação com texto personalizado precisa de uma chave de IA em Ajustes (Off-AI não gera isso). Posso te ajudar a criar o curso enquanto isso.');
+            S.busy=true;renderFeed();
+            try{const t=await ia([{role:'user',content:base+T}]);const p=post('ai',t+'\n\n**Revise antes de usar.** O app não envia mensagens por você.');
+              p.bt=[['Copiar','copiar:'+p.id],['Enviar a outro app','share:'+p.id]];save()}
+            catch(e){post('ai','Erro: '+e.message)}S.busy=false;renderFeed()}
+
+          // ---------- Capa ----------
+          const hex=(c,d)=>/^#[0-9a-fA-F]{6}$/.test(c||'')?c:d;
+          const quebra=(t,n)=>{const w=String(t).split(/\s+/),l=[];let a='';w.forEach(x=>{if((a+' '+x).trim().length>n&&a){l.push(a);a=x}else a=(a+' '+x).trim()});if(a)l.push(a);return l.slice(0,5)};
+          const ICO={grafico:'M18 80 L38 56 L52 66 L82 28 M70 28 H82 V40',livro:'M20 30 H48 V78 H20 Z M52 30 H80 V78 H52 Z',raio:'M54 16 L28 54 H48 L44 84 L74 44 H54 Z',alvo:'M50 18 A32 32 0 1 0 50.1 18 M50 34 A16 16 0 1 0 50.1 34 M50 48 A2 2 0 1 0 50.1 48',moeda:'M50 18 A32 32 0 1 0 50.1 18 M50 34 V66 M58 40 H44 Q38 40 38 46 Q38 52 46 52 H54 Q62 52 62 58 Q62 64 54 64 H40',check:'M22 52 L42 72 L80 28'};
+          function capaSVG(c){const k=c.capa||{},c1=hex(k.cor1,'#1B1740'),c2=hex(k.cor2,'#3A2E8F'),ac=hex(k.acento,'#F5B544');
+            const L=quebra(k.titulo_capa||c.titulo,12),fs=L.length>3?88:100,sub=quebra(c.subtitulo||'',34).slice(0,2),selo=String(k.selo||'CURSO').toUpperCase().slice(0,22);
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="1000" height="1000" fill="url(#g)"/><circle cx="880" cy="160" r="280" fill="${ac}" opacity=".13"/><circle cx="110" cy="920" r="330" fill="#fff" opacity=".06"/>
+          <rect x="70" y="70" width="${selo.length*24+64}" height="64" rx="32" fill="${ac}"/><text x="102" y="113" font-family="Arial,sans-serif" font-weight="800" font-size="30" fill="#1b1200" letter-spacing="2">${esc(selo)}</text>
+          <g transform="translate(750,90) scale(1.9)" fill="none" stroke="${ac}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="${ICO[k.icone]||ICO.check}"/></g>
+          ${L.map((l,i)=>`<text x="70" y="${330+i*(fs+12)}" font-family="Georgia,serif" font-weight="700" font-size="${fs}" fill="#fff">${esc(l)}</text>`).join('')}
+          ${sub.map((l,i)=>`<text x="70" y="${340+L.length*(fs+12)+i*46}" font-family="Arial,sans-serif" font-size="34" fill="#fff" opacity=".85">${esc(l)}</text>`).join('')}
+          <rect x="70" y="900" width="150" height="8" rx="4" fill="${ac}"/><text x="70" y="950" font-family="Arial,sans-serif" font-size="28" fill="#fff" opacity=".7">CURSO DIGITAL · CRIADO COM IA</text></svg>`}
+          const capaURL=c=>'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(capaSVG(c))));
+          function salvarCapa(id){const c=S.cursos.find(x=>x.id==id),img=new Image();
+            img.onload=()=>{const cv=document.createElement('canvas');cv.width=cv.height=1000;cv.getContext('2d').drawImage(img,0,0,1000,1000);
+              const r=A.salvarImagem(cv.toDataURL('image/png').split(',')[1],'capa_'+String(id).replace(/[^a-z0-9]/gi,''));
+              toast(r==='ok'?'Capa salva na galeria (Pictures/VendedorYoYo)':r==='indisponivel'?'Seu Android é antigo para salvar direto':'Não foi possível salvar')};img.src=capaURL(c)}
+          const slidesHTML=c=>`<div class="sl">${(c.slides||[]).map((s,i)=>`<div class="sd" style="background:linear-gradient(135deg,${hex(c.capa&&c.capa.cor1,'#1B1740')},${hex(c.capa&&c.capa.cor2,'#3A2E8F')})"><small>${i+1}/${c.slides.length}</small><b>${esc(s.titulo)}</b><ul>${(s.pontos||[]).slice(0,4).map(p=>`<li>${esc(p)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+          const slidesTxt=c=>(c.slides||[]).map((s,i)=>`Slide ${i+1}: ${s.titulo}\n${(s.pontos||[]).map(p=>'- '+p).join('\n')}\nFala: ${s.fala||''}`).join('\n\n');
+
+          // ---------- Estúdio de vídeo: rápido, em segundo plano, 9:16 (até 35 s) ou 16:9 (até 7 min) ----------
+          const PPS=2.6;
+          const nPal=t=>String(t).trim().split(/\s+/).filter(Boolean).length;
+          const limparFala=t=>String(t||'').replace(/\b(Gancho|Conceito|Exemplo prático|Prática|Resumo)\s*:/g,'').replace(/\s+/g,' ').trim();
+          const FORM={curto:{w:720,h:1280,max:35,nome:'Curto 9:16 (até 35 s)'},longo:{w:1280,h:720,max:420,nome:'Longo 16:9 (até 7 min)'}};
+          function limitar(cenas,maxSeg){let seg=0;const out=[];
+            for(const s of cenas){let f=limparFala(s.fala||s.titulo);
+              if(!out.length&&nPal(f)>maxSeg*PPS)f=f.split(' ').slice(0,Math.floor(maxSeg*PPS)).join(' ');
+              seg+=nPal(f)/PPS+.45;if(seg>maxSeg&&out.length)break;out.push({...s,fala:f})}
+            return out}
+          const descPost=(t,tema)=>{const tags=['#'+String(tema).toLowerCase().split(/\s+/).filter(w=>w.length>3).slice(0,3).join(' #').replace(/[^#\wÀ-ÿ ]/g,''),'#tutorial','#aprender'].join(' ');
+            return `${t}\n\n${tags}\n\n🤖 Vídeo criado com inteligência artificial (apresentador virtual ilustrado e voz sintética).`};
+          function wrap(g,t,maxW){const w=String(t).split(/\s+/),l=[];let a='';w.forEach(x=>{const b=a?a+' '+x:x;if(g.measureText(b).width>maxW&&a){l.push(a);a=x}else a=b});if(a)l.push(a);return l}
+          function rr(g,x,y,w,h,r,f,s){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=3;g.stroke()}}
+          // Cena de fundo: slide, tela de PC ou tela de celular (ILUSTRAÇÕES desenhadas pelo app, não gravações reais).
+          function renderCena(c,s,W,H){return new Promise(ok=>{
+            const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');const V=H>W,u=V?W/720:W/1280;
+            const c1=hex(c.capa&&c.capa.cor1,'#1B1740'),c2=hex(c.capa&&c.capa.cor2,'#3A2E8F'),ac=hex(c.capa&&c.capa.acento,'#F5B544');
+            const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,c1);gr.addColorStop(1,c2);g.fillStyle=gr;g.fillRect(0,0,W,H);
+            g.globalAlpha=.12;g.fillStyle=ac;g.beginPath();g.arc(W*.85,H*.15,W*.3,0,7);g.fill();g.globalAlpha=1;g.textBaseline='top';
+            const pts=(s.pontos||[]).slice(0,4),tipo=s.tipo||'slide';
+            if(tipo==='pc'){
+              const x=50*u,y=(V?150:60)*u,w=W-100*u,h=V?H*.42:H*.56,sb=V?0:230*u;
+              rr(g,x,y,w,h,18*u,'#0E0C1E','rgba(255,255,255,.25)');rr(g,x,y,w,46*u,18*u,'#26224A');
+              ['#FF6B6B','#FFD93D','#6BCB77'].forEach((k,i)=>{g.fillStyle=k;g.beginPath();g.arc(x+26*u+i*26*u,y+23*u,7*u,0,7);g.fill()});
+              rr(g,x+130*u,y+9*u,w-200*u,28*u,14*u,'#14112B');g.fillStyle='#A29EC4';g.font=`${18*u}px Arial`;g.fillText('meucurso.com.br/aula',x+150*u,y+13*u);
+              if(!V){g.fillStyle='#1A1730';g.fillRect(x+2,y+46*u,sb,h-48*u);g.font=`${20*u}px Arial`;pts.forEach((p,i)=>{g.fillStyle=i===0?ac:'#A29EC4';g.fillText('▸ '+String(p).slice(0,20),x+18*u,y+70*u+i*44*u)})}
+              g.fillStyle='#fff';g.font=`bold ${(V?38:40)*u}px Georgia`;let yy=y+68*u;wrap(g,s.titulo,w-sb-60*u).slice(0,2).forEach(l=>{g.fillText(l,x+sb+28*u,yy);yy+=48*u});
+              g.fillStyle='#D8D4F2';g.font=`${(V?28:27)*u}px Arial`;
+              pts.forEach(p=>{wrap(g,'• '+p,w-sb-70*u).slice(0,2).forEach(l=>{if(yy<y+h-36*u){g.fillText(l,x+sb+28*u,yy);yy+=36*u}})});
+            }else if(tipo==='celular'){
+              const hh=V?H*.47:H*.6,ww=hh*.5,x=V?(W-ww)/2:90*u,y=(V?150:50)*u;
+              rr(g,x,y,ww,hh,34*u,'#0E0C1E','rgba(255,255,255,.4)');rr(g,x+10*u,y+14*u,ww-20*u,hh-28*u,26*u,'#1A1730');
+              g.fillStyle=ac;g.font=`bold ${26*u}px Georgia`;let yy=y+40*u;wrap(g,s.titulo,ww-50*u).slice(0,3).forEach(l=>{g.fillText(l,x+26*u,yy);yy+=34*u});
+              g.fillStyle='#fff';g.font=`${20*u}px Arial`;pts.slice(0,3).forEach((p,i)=>{wrap(g,(i+1)+'. '+p,ww-56*u).slice(0,3).forEach(l=>{if(yy<y+hh-40*u){g.fillText(l,x+26*u,yy);yy+=28*u}});yy+=8*u});
+              if(!V){g.fillStyle='#fff';g.font=`bold ${46*u}px Georgia`;let y2=y+30*u;wrap(g,s.titulo,W-x-ww-330*u).slice(0,4).forEach(l=>{g.fillText(l,x+ww+60*u,y2);y2+=56*u})}
+            }else{
+              g.fillStyle=ac;g.font=`bold ${(V?58:54)*u}px Georgia`;let yy=(V?170:70)*u;wrap(g,s.titulo,W-(V?120:420)*u).slice(0,3).forEach(l=>{g.fillText(l,60*u,yy);yy+=(V?70:62)*u});yy+=20*u;
+              g.fillStyle='#fff';g.font=`${(V?38:32)*u}px Arial`;
+              pts.forEach(p=>{wrap(g,'• '+p,W-(V?120:420)*u).slice(0,3).forEach(l=>{if(yy<H*(V?.5:.58)){g.fillText(l,60*u,yy);yy+=(V?50:42)*u}});yy+=8*u});
+            }
+            g.fillStyle='rgba(255,255,255,.6)';g.font=`${20*u}px Arial`;if(tipo!=='slide')g.fillText('ILUSTRAÇÃO (não é gravação real)',60*u,(V?60:H-40)*u);
+            ok(cv.toDataURL('image/png').split(',')[1])})}
+          const menu=(titulo,msg,opts)=>new Promise(ok=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:25;padding:24px';
+            d.innerHTML=`<div class="card" style="max-width:360px;width:100%"><h3>${esc(titulo)}</h3><p class="mut">${esc(msg)}</p><div class="row" style="flex-direction:column;align-items:stretch">${opts.map((o,i)=>`<button class="${i===0?'go':'sec'}" data-v="${esc(o[1])}">${esc(o[0])}</button>`).join('')}</div></div>`;
+            document.body.appendChild(d);d.querySelectorAll('button').forEach(b=>b.onclick=()=>{d.remove();ok(b.dataset.v)})});
+
+          // Roteiros prontos
+          const TUT_APP=[
+            {titulo:'Vendedor YoYo',pontos:['Cria cursos, capas, slides e vídeos','Publica na Cakto, Shopify e Kiwify'],fala:'Neste tutorial você vai instalar o Vendedor YoYo e criar o seu primeiro curso.',tipo:'slide'},
+            {titulo:'1. Baixar o APK',pontos:['Abra o repositório no GitHub','Entre em Releases','Toque no arquivo app-debug.apk'],fala:'Primeiro, abra o repositório no GitHub pelo celular, entre em Releases e baixe o arquivo A P K.',tipo:'celular'},
+            {titulo:'2. Instalar',pontos:['Permita instalar apps desta fonte','Toque em Instalar','Abra o Vendedor YoYo'],fala:'Depois, permita a instalação desta fonte, toque em instalar e abra o aplicativo.',tipo:'celular'},
+            {titulo:'3. Autorizar a IA',pontos:['Toque em 30 min, 1 h ou 2 h no topo','Opcional: cole uma chave de IA em Ajustes'],fala:'A inteligência artificial só trabalha quando você autoriza. Toque em trinta minutos, uma hora ou duas horas no topo da tela.',tipo:'celular'},
+            {titulo:'4. Criar um curso',pontos:['Toque em Novo curso','Digite o tema','Aprove cada etapa'],fala:'Toque em novo curso, digite o tema e aprove cada etapa. O app pesquisa, cria as aulas, a capa e os slides.',tipo:'pc'},
+            {titulo:'5. Publicar',pontos:['Cakto, Shopify ou Kiwify','Você confirma antes de publicar'],fala:'No final, o app pergunta onde publicar. Você confirma antes de qualquer publicação.',tipo:'pc'},
+            {titulo:'6. Criar vídeos',pontos:['Aba Estúdio','Curto 9:16 ou longo 16:9','Selo de criado com IA'],fala:'Na aba Estúdio, gere vídeos curtos ou longos. Todos levam o selo de criado com inteligência artificial.',tipo:'celular'},
+            {titulo:'Pronto!',pontos:['Revise tudo antes de vender','Sem promessas de ganho'],fala:'Pronto. Revise tudo antes de vender, e lembre: o app ajuda a criar, mas não garante vendas.',tipo:'slide'}];
+          function cenasCurso(c,modo){
+            if(modo==='curto')return[{titulo:c.titulo,pontos:[c.subtitulo],fala:`Conheça o curso ${c.titulo}. ${c.subtitulo}`,tipo:'slide'},
+              {titulo:'O que você vai aprender',pontos:(c.modulos||[]).map(m=>m.nome).slice(0,3),fala:'Você vai passar por módulos práticos, com exercícios em cada etapa.',tipo:'celular'},
+              {titulo:'Comece hoje',pontos:[`R$ ${preco(c)}`,'Garantia de 7 dias'],fala:`Por apenas ${preco(c)} reais, com garantia de sete dias. Link na descrição.`,tipo:'slide'}];
+            const L=[];(c.modulos||[]).forEach(m=>(m.aulas||[]).forEach(a=>L.push({titulo:a.titulo,pontos:[a.resumo||m.nome,'Exercício: '+(a.exercicio||'')],fala:a.roteiro,tipo:'pc'})));
+            return[{titulo:c.titulo,pontos:[c.subtitulo],fala:`Bem-vindo ao curso ${c.titulo}. ${c.promessa||''}`,tipo:'slide'},...L]}
+          async function cenasTema(tema){
+            const L=linhasPesq(await pesquisar(tema)).slice(0,8);
+            if(hasChave()){const r=await iaJson(`Tema: ${tema}\nBuscas reais:\n- ${L.join('\n- ')}\n\nCrie o roteiro de um vídeo tutorial útil e honesto, com 6 a 8 cenas, sem prometer ganhos. Formato: {"cenas":[{"titulo":"","pontos":["",""],"fala":"(1 a 2 frases)","tipo":"slide|pc|celular"}]}`);return r.cenas}
+            return[{titulo:cap(tema),pontos:['Passo a passo simples'],fala:`Neste vídeo você vai aprender sobre ${tema}, de forma simples e direta.`,tipo:'slide'},
+              ...L.slice(0,4).map((q,i)=>({titulo:'Dúvida '+(i+1),pontos:[cap(q)],fala:`Uma dúvida comum é: ${q}. Vamos esclarecer isso passo a passo.`,tipo:i%2?'pc':'celular'})),
+              {titulo:'Resumo',pontos:['Revise os passos','Pratique hoje'],fala:'Para fechar, revise os passos e pratique hoje mesmo.',tipo:'slide'}]}
+          function cenasLivre(txt){const fr=txt.split(/(?<=[.!?])\s+/).filter(Boolean),out=[];
+            for(let i=0;i<fr.length;i+=2){const f=fr.slice(i,i+2).join(' ');out.push({titulo:f.split(' ').slice(0,5).join(' '),pontos:[],fala:f,tipo:out.length%3===1?'pc':'slide'})}return out}
+          const vidPend={};
+          window.retornoVideo=(id,t)=>{const p=vidPend[id];delete vidPend[id];let r;try{r=JSON.parse(t)}catch(e){r={ok:false,erro:'Falha'}}p&&p(r)};
+          window.progressoVideo=(id,p)=>{const v=S.videos.find(x=>x.id===id);if(v)v.prog=p;const e=document.getElementById('vp_'+id);if(e)e.textContent=p+'%'};
+          async function produzirVideo(titulo,cenas,f,c){
+            const lim=limitar(cenas,f.max);if(!lim.length)return toast('O roteiro está vazio.');
+            const vid={id:Date.now().toString(36),titulo,fmt:f.nome,status:'gerando',prog:0,data:new Date().toLocaleDateString('pt-BR'),desc:descPost(titulo,(c&&c.tema)||titulo)};
+            S.videos.unshift(vid);save();S.tab='estudio';render();toast('Gerando em segundo plano. Pode sair do app.');
+            try{const slides=[];for(const s of lim)slides.push({png:await renderCena(c,s,f.w,f.h),fala:s.fala});
+              const cor=h=>parseInt(hex(h,'#000000').slice(1),16);
+              const r=await new Promise(ok=>{vidPend[vid.id]=ok;A.criarVideo(vid.id,JSON.stringify({titulo:titulo.replace(/[^\w\sÀ-ÿ-]/g,'').trim().slice(0,60)+' (IA)',acento:cor(c.capa&&c.capa.acento),cor1:cor(c.capa&&c.capa.cor1),voz:A.ler('voz')||'android',w:f.w,h:f.h,maxSeg:f.max,slides}))});
+              if(r.ok){vid.status='pronto';vid.uri=r.uri}else{vid.status='erro';vid.erro=r.erro}}
+            catch(e){vid.status='erro';vid.erro=e.message}
+            save();if(S.tab==='estudio')render()}
+          const CAPA_PAD={capa:{cor1:'#1B1740',cor2:'#3A2E8F',acento:'#F5B544'}};
+          async function criarVideoCurso(id){const c=S.cursos.find(x=>x.id==id);
+            const r=await menu('Criar vídeo narrado','Todo vídeo leva o selo "Criado com IA" e um apresentador virtual ilustrado. Gera em segundo plano.',[['Aula longa 16:9 (até 7 min)','longo'],['Resumo curto 9:16 (até 35 s)','curto'],['Cancelar','x']]);
+            if(r==='x')return;
+            await produzirVideo(c.titulo,cenasCurso(c,r),FORM[r],c)}
+          async function gerarVideo(){
+            const f=FORM[$('#vf').value],src=$('#vs').value,txt=$('#vt').value.trim();let cenas,c=CAPA_PAD,titulo='Vídeo tutorial';
+            try{
+              if(src==='app'){cenas=TUT_APP;titulo='Como instalar e usar o Vendedor YoYo'}
+              else if(src==='tema'){if(!txt)return toast('Digite o tema');if(!auth())return toast('Autorize a IA primeiro (a pesquisa usa a internet)');toast('Pesquisando o tema...');cenas=await cenasTema(txt);titulo='Tutorial: '+txt;c={...CAPA_PAD,tema:txt}}
+              else if(src==='livre'){if(txt.length<30)return toast('Cole um roteiro com mais texto');cenas=cenasLivre(txt);titulo=txt.split(' ').slice(0,6).join(' ')}
+              else{const k=S.cursos.find(x=>x.id===src.slice(2));cenas=cenasCurso(k,$('#vf').value==='curto'?'curto':'aula');titulo=k.titulo;c=k}
+            }catch(e){return toast('Erro: '+e.message)}
+            await produzirVideo(titulo,cenas,f,c)}
+          function vEstudio(){
+            const cs=S.cursos.map(c=>`<option value="c:${c.id}">Curso: ${esc(c.titulo.slice(0,40))}</option>`).join('');
+            $('#main').innerHTML=`<div class="card"><h3>Estúdio de vídeo</h3><p class="mut">Vídeos narrados com apresentador virtual ilustrado (não é uma pessoa real), legendas, transições e telas de tutorial desenhadas pelo app. Gera em segundo plano e, com a voz do Android, também sem internet. Todo vídeo leva o selo "Criado com IA".</p>
+              <label>Formato</label><select id="vf"><option value="longo">Longo 16:9 para YouTube (até 7 min)</option><option value="curto">Curto 9:16 para Shorts, Reels e TikTok (até 35 s)</option></select>
+              <label>Roteiro</label><select id="vs"><option value="app">Tutorial: instalar e usar o Vendedor YoYo</option><option value="tema">Tutorial por tema (pesquisa o que as pessoas buscam)</option><option value="livre">Meu próprio roteiro</option>${cs}</select>
+              <label>Tema ou roteiro</label><textarea id="vt" rows="3" placeholder="Tema (ex.: como organizar gastos) ou o texto do seu roteiro"></textarea>
+              <div class="row"><button class="go" id="vg">Gerar vídeo</button></div></div>`+
+              (S.videos.length?S.videos.map(v=>`<div class="card"><h3>${esc(v.titulo)}</h3><span class="badge">CRIADO COM IA</span> <span class="mut">${esc(v.fmt||'')} · ${esc(v.data)}</span>
+                <div class="row">${v.status==='gerando'?`<span class="mut">Gerando... <b id="vp_${v.id}">${v.prog||0}%</b></span>`:v.status==='pronto'?`<button class="go" onclick="A.compartilharArquivo('${v.uri}','video/mp4')">Baixar / Postar</button><button class="sec" onclick="copiar(S.videos.find(x=>x.id=='${v.id}').desc)">Copiar descrição</button>`:`<span class="err">Erro: ${esc(v.erro||'')}</span>`}
+                <button class="sec" onclick="S.videos=S.videos.filter(x=>x.id!='${v.id}');save();render()">Remover da lista</button></div></div>`).join(''):'<div class="card"><p class="mut">Nenhum vídeo ainda.</p></div>');
+            $('#vg').onclick=gerarVideo}
+          async function melhorar(mod,j){let n=0;
+            for(const a of mod.aulas){if(n>=2)break;if(nPal(a.roteiro)<140){try{const t=await ia([{role:'user',content:`Expanda este roteiro para 220-320 palavras, com exemplo real e prática, sem inventar fatos.\nCurso: ${j.estr.titulo_escolhido}\nAula: ${a.titulo}\n\n${a.roteiro}\n\nDevolva SOMENTE o roteiro.`}]);if(nPal(t)>nPal(a.roteiro))a.roteiro=t;n++}catch(e){}}}}
+
+          // ---------- Renda: formas de começar sem gastar dinheiro (custam tempo; nenhuma é garantida) ----------
+          const RENDA=[
+            {id:'info',n:'Vender cursos e e-books próprios',d:'Crie produtos digitais com o app e venda na Cakto, Shopify ou Kiwify. O cadastro é grátis; as plataformas cobram taxa só quando você vende.',p:['Escolha um tema com busca real (Chat › Piloto automático)','Crie o curso, a capa e o vídeo no app','Publique e divulgue com os anúncios prontos'],r:'A maioria dos produtos vende pouco no começo. Depende de divulgação e de um tema com demanda.'},
+            {id:'afil',n:'Afiliação (comissão por venda)',d:'Divulgue produtos de outras pessoas e ganhe comissão. Não precisa criar nem ter estoque.',p:['Cadastre-se como afiliado (Cakto, Kiwify, Hotmart)','Escolha produtos que você realmente usaria','Divulgue com honestidade e avise que é link de afiliado'],r:'Precisa de público. Nunca prometa ganhos nem faça spam: as plataformas banem a conta.'},
+            {id:'free',n:'Serviços como freelancer (com ajuda de IA)',d:'Ofereça legendas, resumos, revisão de textos, roteiros e posts para quem não tem tempo.',p:['Crie perfil grátis no Workana ou 99Freelas','Monte 3 exemplos de trabalho','Mande 5 propostas por dia, personalizadas'],r:'Os primeiros clientes demoram. Entregue só o que você revisou e avise quando usar IA.'},
+            {id:'tmpl',n:'Modelos prontos (planilhas, checklists, posts)',d:'Venda modelos que economizam tempo: planilha de gastos, checklist de mudança, calendário de posts.',p:['Veja o que as pessoas buscam (Chat › Pesquisar demanda)','Monte o modelo em Planilhas ou Docs','Venda como produto digital e mostre prévia'],r:'Há muita concorrência; o diferencial é nicho específico e boa apresentação.'},
+            {id:'kdp',n:'E-book na Amazon KDP',d:'Publique e-books sem custo de impressão. A Amazon fica com uma parte de cada venda.',p:['Escolha um tema com procura','Escreva e revise o e-book (o app ajuda)','Publique em kdp.amazon.com e peça avaliações honestas'],r:'Exige conteúdo original e revisão. Siga as regras da Amazon sobre conteúdo feito com IA.'},
+            {id:'yt',n:'YouTube, Shorts e conteúdo com selo de IA',d:'Publique vídeos úteis com regularidade. A monetização do YouTube tem requisitos mínimos de inscritos e visualizações.',p:['Escolha um nicho onde você tenha algo a ensinar','Gere vídeos no Estúdio e poste com o aviso de IA','Analise quais vídeos retêm mais e repita'],r:'Pode levar meses. Conteúdo repetitivo ou em massa não é monetizado.'},
+            {id:'local',n:'Serviços para negócios locais',d:'Ajude pequenos comércios com posts, cardápio digital, respostas padrão e organização.',p:['Liste 10 negócios do seu bairro','Faça uma amostra gratuita pequena para 3 deles','Combine um valor fixo mensal'],r:'Depende de contato direto e boa entrega. Comece pequeno e peça indicação.'},
+            {id:'news',n:'Newsletter com links de afiliado',d:'Envie uma dica útil por semana por e-mail e indique ferramentas e produtos com link de afiliado.',p:['Crie uma newsletter grátis (Substack ou Beehiiv)','Publique 1 dica prática por semana','Indique só o que você realmente recomendaria'],r:'Cresce devagar. Avise sempre quando há link de afiliado.'},
+            {id:'micro',n:'Microtarefas e pesquisas pagas',d:'Tarefas rápidas pagas, como testes de apps e pesquisas.',p:['Use só sites conhecidos e gratuitos','Nunca pague para participar','Trate como complemento de baixo valor'],r:'O ganho por hora costuma ser baixo. Fuja de quem cobra taxa para liberar tarefas.'}];
+          const rendaChk=(id,i)=>((S.renda||{})[id]||[])[i];
+          function rendaSet(id,i,v){S.renda=S.renda||{};S.renda[id]=S.renda[id]||[];S.renda[id][i]=v;save()}
+          function planoOff(m){const dias=['Pesquisar o nicho e escolher um foco','Montar o perfil e os materiais de apresentação','Criar o primeiro produto, serviço ou conteúdo','Publicar e conferir se tudo funciona','Divulgar em 3 lugares onde seu público está','Responder contatos e anotar o que perguntaram','Revisar o que funcionou e ajustar o plano'];
+            return dias.map((d,i)=>`Dia ${i+1}: ${d}${m.p[i%m.p.length]&&i<3?' — '+m.p[i]:''}`).join('\n')}
+          async function gerarPlano(id){const m=RENDA.find(x=>x.id===id);S.tab='chat';render();let t=null;
+            if(hasChave()&&auth()){S.busy=true;renderFeed();
+              try{t=await ia([{role:'user',content:`Crie um plano de 7 dias para começar com "${m.n}" gastando R$ 0. Perfil do usuário (use só isto): ${localStorage.getItem('perfil')||'não informado'}. Passos concretos e curtos, sem promessa de ganho, avisando riscos e regras das plataformas.`}])}catch(e){t=null}S.busy=false}
+            if(!t)t=planoOff(m);
+            const p=post('ai',`**Plano de 7 dias: ${m.n}**\n\n${t}\n\nNenhum método garante renda. Custa tempo, não dinheiro.`);p.bt=[['Copiar','copiar:'+p.id]];save();renderFeed()}
+          function vRenda(){
+            $('#main').innerHTML=`<div class="card"><h3>Formas de começar sem gastar dinheiro</h3><p class="mut">"Sem gastar" quer dizer sem investir dinheiro: todas custam tempo e nenhuma garante renda. Desconfie de quem promete ganho fácil ou cobra para "liberar" o dinheiro.</p></div>`+
+              RENDA.map(m=>`<div class="card"><h3>${esc(m.n)}</h3><p class="mut">${esc(m.d)}</p>
+                <details><summary>Como começar grátis</summary>${m.p.map((p,i)=>`<label style="display:flex;gap:10px;align-items:center;margin:6px 0;font-weight:400"><input type="checkbox" style="width:22px;height:22px;padding:0" ${rendaChk(m.id,i)?'checked':''} onchange="rendaSet('${m.id}',${i},this.checked)">${esc(p)}</label>`).join('')}<p class="mut" style="margin-top:8px"><b>Expectativa honesta:</b> ${esc(m.r)}</p></details>
+                <div class="row"><button class="go" onclick="gerarPlano('${m.id}')">Plano de 7 dias</button></div></div>`).join('')}
+
+                    // ---------- Utilidades ----------
+          const preco=c=>Math.min(50,Math.max(10,Math.round(Number(String(c.preco).replace(',','.').replace(/[^\d.]/g,''))||29)));
+          function textoCurso(c){
+            let s=`${c.titulo}\n${c.subtitulo}\n\nPúblico: ${c.publico}\nPromessa: ${c.promessa}\nPreço sugerido: R$ ${preco(c)}\n\n`;
+            (c.modulos||[]).forEach((m,i)=>{s+=`MÓDULO ${i+1}: ${m.nome}\n`;(m.aulas||[]).forEach((a,j)=>{s+=`\n Aula ${i+1}.${j+1} - ${a.titulo}\n ${a.roteiro}\n Exercício: ${a.exercicio||''}\n`});s+='\n'});
+            s+=`BÔNUS:\n- ${(c.bonus||[]).join('\n- ')}\n\nPÁGINA DE VENDAS:\n${c.pagina_vendas}\n\nFAQ:\n`;
+            (c.faq||[]).forEach(f=>s+=`P: ${f.p}\nR: ${f.r}\n\n`);s+=`ANÚNCIOS:\n- ${(c.anuncios||[]).join('\n- ')}`;return s}
+          const htmlCurso=c=>`<p>${esc(c.subtitulo)}</p><div>${esc(c.pagina_vendas).replace(/\n/g,'<br>')}</div><h3>Conteúdo</h3><ul>${(c.modulos||[]).map(m=>`<li><b>${esc(m.nome)}</b><ul>${(m.aulas||[]).map(a=>`<li>${esc(a.titulo)}</li>`).join('')}</ul></li>`).join('')}</ul>`;
+          function copiar(txt){const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');toast('Copiado')}catch(e){toast('Não foi possível copiar')}t.remove()}
+          function toast(m){const d=document.createElement('div');d.textContent=m;d.style.cssText='position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ac);color:#241a00;padding:10px 18px;border-radius:20px;font-weight:600;z-index:30;max-width:90%;text-align:center;animation:up .3s';document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
+          const confirmar=m=>new Promise(ok=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:20;padding:24px';
+            d.innerHTML=`<div class="card" style="max-width:360px"><h3>Confirmar</h3><p class="mut">${esc(m)}</p><div class="row"><button class="go" id="cy">Sim</button><button class="sec" id="cn">Cancelar</button></div></div>`;
+            document.body.appendChild(d);d.querySelector('#cy').onclick=()=>{d.remove();ok(true)};d.querySelector('#cn').onclick=()=>{d.remove();ok(false)}});
+          function compartilharCurso(id){const c=S.cursos.find(x=>x.id==id);A.compartilhar('Crie slides profissionais e bonitos, em português, para este curso:\n\n'+slidesTxt(c))}
+
+          // ---------- Kiwify (somente leitura) ----------
+          let KT=null;
+          async function kiwToken(){if(KT&&KT.exp>Date.now())return KT.t;const id=A.ler('kid'),sec=A.ler('ksec');
+            if(!id||!sec)throw new Error('Cadastre client_id e client_secret da Kiwify em Ajustes.');
+            const r=await http('POST','https://public-api.kiwify.com/v1/oauth/token',{'Content-Type':'application/x-www-form-urlencoded'},'client_id='+encodeURIComponent(id)+'&client_secret='+encodeURIComponent(sec));
+            if(r.status===0)throw new Error(r.body);if(r.status!==200)throw new Error('A Kiwify recusou as credenciais ('+r.status+').');
+            KT={t:JSON.parse(r.body).access_token,exp:Date.now()+3.5e6};return KT.t}
+          async function kiw(path){const h={Authorization:'Bearer '+await kiwToken()};const a=A.ler('kacc');if(a)h['x-kiwify-account-id']=a;
+            const r=await http('GET','https://public-api.kiwify.com/v1'+path,h);
+            if(r.status<200||r.status>299)throw new Error('Kiwify '+r.status+': '+String(r.body).slice(0,140));return JSON.parse(r.body)}
+          const lista=j=>j.data||j.results||j.products||j.items||(Array.isArray(j)?j:[]);
+          async function painelKiwify(){S.busy=true;S.loja='Consultando a Kiwify...';render();
+            try{const f=new Date(),i=new Date(Date.now()-30*864e5);const d=x=>x.toISOString().slice(0,10);
+              const [p,v]=await Promise.all([kiw('/products?page_size=20'),kiw(`/sales?start_date=${d(i)}&end_date=${d(f)}&page_size=50`)]);
+              const ps=lista(p),vs=lista(v);
+              S.loja=`<b>${ps.length}</b> produtos e <b>${vs.length}</b> vendas nos últimos 30 dias.<br><br>`+ps.slice(0,10).map(x=>'• '+esc(x.name||x.title||x.id)).join('<br>')}
+            catch(e){S.loja='<span class="err">'+esc(e.message)+'</span>'}S.busy=false;render()}
+
+          // ---------- Shopify (rascunho, com confirmação) ----------
+          async function shop(q,v){const d=A.ler('sdom'),t=A.ler('stok');if(!d||!t)throw new Error('Cadastre a loja e o token da Shopify em Ajustes.');
+            const r=await http('POST',`https://${d}/admin/api/2025-01/graphql.json`,{'Content-Type':'application/json','X-Shopify-Access-Token':t},JSON.stringify({query:q,variables:v}));
+            if(r.status===0)throw new Error(r.body);if(r.status!==200)throw new Error('Shopify '+r.status+': '+String(r.body).slice(0,120));
+            const j=JSON.parse(r.body);if(j.errors)throw new Error(JSON.stringify(j.errors).slice(0,160));return j.data}
+          async function shopifyPublicar(c,ativo){
+            const a=(await shop(`mutation($p:ProductCreateInput!){productCreate(product:$p){product{id variants(first:1){nodes{id}}}userErrors{message}}}`,
+              {p:{title:c.titulo,descriptionHtml:htmlCurso(c),status:ativo?'ACTIVE':'DRAFT',tags:['curso-digital','vendedor-yoyo']}})).productCreate;
+            if(a.userErrors.length)throw new Error(a.userErrors[0].message);
+            const b=(await shop(`mutation($i:ID!,$v:[ProductVariantsBulkInput!]!){productVariantsBulkUpdate(productId:$i,variants:$v){userErrors{message}}}`,
+              {i:a.product.id,v:[{id:a.product.variants.nodes[0].id,price:String(preco(c)),inventoryItem:{requiresShipping:false}}]})).productVariantsBulkUpdate;
+            if(b.userErrors.length)throw new Error(b.userErrors[0].message);
+            c.shopify=ativo?'ativo':'rascunho';save()}
+          async function enviarShopify(id){const c=S.cursos.find(x=>x.id==id);
+            const r=await menu('Shopify',`Como criar o produto "${c.titulo}" (R$ ${preco(c)})? Se ficar ativo e não aparecer na loja online, ative o canal de vendas no admin da Shopify.`,[['Publicar (ativo)','on'],['Só rascunho','off'],['Cancelar','x']]);
+            if(r==='x')return;toast('Enviando para a Shopify...');
+            try{await shopifyPublicar(c,r==='on');render();toast(r==='on'?'Produto ativo na Shopify':'Rascunho criado na Shopify')}catch(e){toast('Erro: '+e.message)}}
+
+          // ---------- Cakto (produto + checkout criados pela API oficial de escrita) ----------
+          let CKT=null;
+          async function caktoToken(){if(CKT&&CKT.exp>Date.now())return CKT.t;const id=A.ler('cid'),sec=A.ler('csec');
+            if(!id||!sec)throw new Error('Cadastre client_id e client_secret da Cakto em Ajustes.');
+            const r=await http('POST','https://api.cakto.com.br/public_api/token/',{'Content-Type':'application/x-www-form-urlencoded'},'client_id='+encodeURIComponent(id)+'&client_secret='+encodeURIComponent(sec));
+            if(r.status===0)throw new Error(r.body);if(r.status!==200)throw new Error('A Cakto recusou as credenciais ('+r.status+').');
+            const j=JSON.parse(r.body);CKT={t:j.access_token,exp:Date.now()+(j.expires_in?j.expires_in*900:3.5e6)};return CKT.t}
+          async function caktoPublicar(c){const tok=await caktoToken();
+            const r=await http('POST','https://api.cakto.com.br/public_api/products/',{'Content-Type':'application/json',Authorization:'Bearer '+tok},
+              JSON.stringify({name:c.titulo.slice(0,255),description:(c.pagina_vendas||c.subtitulo||'').slice(0,4000),price:String(preco(c)),type:'unique',guarantee:7,affiliate:true,paymentMethods:['pix','credit_card','boleto'],contentDeliveries:['cakto_v3']}));
+            if(r.status===0)throw new Error(r.body);
+            if(r.status!==201)throw new Error('Cakto '+r.status+': '+String(r.body).slice(0,200));
+            const j=JSON.parse(r.body),o=(j.offers||[])[0];c.cakto={link:o?`https://pay.cakto.com.br/${o.id}`:'',id:j.id};save();return c.cakto.link}
+          async function enviarCakto(id){const c=S.cursos.find(x=>x.id==id);
+            if(!await confirmar(`Postar "${c.titulo}" na Cakto agora por R$ ${preco(c)}? Isso cria o produto, o checkout e o link de pagamento reais.`))return;
+            toast('Postando na Cakto...');
+            try{await caktoPublicar(c);render();toast('Produto postado na Cakto!')}catch(e){toast('Erro: '+e.message)}}
+
+          // ---------- Bot de toques (Acessibilidade): só Chrome, só Kiwify/Shopify/Cakto ----------
+          const botPend={};
+          window.retornoBot=(id,r)=>{const p=botPend[id];delete botPend[id];p&&p(r)};
+          const botPasso=p=>new Promise(ok=>{const id=Math.random().toString(36).slice(2);botPend[id]=ok;A.botPasso(id,JSON.stringify(p))});
+          const dormir=ms=>new Promise(r=>setTimeout(r,ms));
+          const EXPL={nao_achou:'não achei esse botão ou campo na tela',nao_clicavel:'o item achado não é clicável',fora_do_chrome:'o Chrome não está na tela',fora_do_site:'a página aberta não é Kiwify, Shopify ou Cakto',sem_bot:'o bot de toques não está ativo (ou a IA não está autorizada)',sem_janela:'não consegui ver a tela',cancelado:'você parou o bot',falhou:'o site recusou a ação','bloqueado:clique':'por segurança eu não toco em reembolso, saque ou exclusão','bloqueado:campo':'por segurança eu não preencho campos de senha, cartão ou CPF'};
+          const scriptKiwify=c=>[
+            {t:'abrir',url:'https://dashboard.kiwify.com.br/products'},
+            {t:'manual',msg:'A Kiwify abriu no Chrome. Se pedir login, entre você mesmo (eu nunca digito senhas). Quando estiver no painel de produtos, toque em Feito.'},
+            {t:'clicar',rot:'Abrir a criação de produto',textos:['adicionar produto','novo produto','criar produto']},
+            {t:'esperar',ms:2500},
+            {t:'campo',rot:'Preencher o nome do produto',rotulos:['nome do produto','nome','título'],valor:c.titulo.slice(0,100)},
+            {t:'campo',rot:'Preencher a descrição',rotulos:['descrição'],valor:(c.pagina_vendas||c.subtitulo||'').slice(0,3000)},
+            {t:'campo',rot:'Preencher o preço',rotulos:['preço','valor'],valor:String(preco(c))},
+            {t:'manual',msg:'Agora a sua parte, por segurança: envie a capa (salva em Imagens › VendedorYoYo), escolha o tipo de produto e coloque o conteúdo das aulas (copie em Cursos › Copiar conteúdo). O seletor de arquivos do Android eu não controlo. Toque em Feito quando terminar.'},
+            {t:'confirmar',msg:'Posso tocar em Salvar/Criar produto agora?'},
+            {t:'clicar',rot:'Salvar o produto',textos:['salvar','criar produto','publicar']}];
+          async function executarBot(passos){
+            for(let i=0;i<passos.length;i++){gate();const p=passos[i];
+              if(p.t==='abrir'){const m=etapa('🤖 Abrindo o site no Chrome...');const r=A.botAbrir(p.url);if(r!=='ok'){fim(m,'err');throw new Error('Não consegui abrir o site ('+r+').')}await dormir(4500);fim(m,'ok')}
+              else if(p.t==='esperar')await dormir(p.ms);
+              else if(p.t==='manual'){const r=await pedirOpcoes('Sua vez',p.msg,[['Feito, continuar','ok'],['Pular','skip'],['Parar','stop']]);if(r!=='ok'&&r!=='skip')throw PARADO}
+              else if(p.t==='confirmar'){const r=await pedirOpcoes('Confirmar',p.msg,[['Sim, pode tocar','ok'],['Não','stop']]);if(r!=='ok')throw RECUSOU}
+              else{for(;;){gate();const m=etapa('🤖 '+p.rot+'...');const res=await botPasso(p);fim(m,res==='ok'?'ok':'err');if(res==='ok')break;
+                  const r=await pedirOpcoes('O bot precisa de ajuda',`Não consegui: ${p.rot}. Motivo: ${EXPL[res]||res}. Faça você mesmo no Chrome e escolha:`,[['Tentar de novo','retry'],['Já fiz, continuar','ok'],['Parar','stop']]);
+                  if(r==='retry')continue;if(r==='ok')break;throw PARADO}}}}
+          async function botKiwify(c){
+            if(!A.botAtivo()){
+              const r=await pedirOpcoes('Ativar o bot de toques','Para a Kiwify eu preciso do **bot de toques**. Ele usa a Acessibilidade do Android, limitada ao Chrome e aos sites Kiwify, Shopify e Cakto. Toque em Abrir ajustes, ative "Vendedor YoYo" e volte. Se o Android bloquear, vá em Informações do app › ⋮ › Permitir configurações restritas.',[['Abrir ajustes','abrir'],['Cancelar','nao']]);
+              if(r!=='abrir')throw RECUSOU;A.botConfig();
+              const r2=await pedirOpcoes('Bot ativado?','Quando ativar, volte aqui e toque em Já ativei.',[['Já ativei','ok'],['Cancelar','nao']]);
+              if(r2!=='ok'||!A.botAtivo())throw new Error('O bot de toques não está ativo.')}
+            salvarCapa(c.id);
+            await executarBot(scriptKiwify(c));
+            c.pub=c.pub||{};c.pub.kiwify=true;save()}
+
+          // ---------- Publicação (pergunta depois que o curso fica pronto) ----------
+          async function publicarFluxo(c){
+            gate();
+            const r=await pedirOpcoes('Publicar o produto?',`O curso **${c.titulo}** está pronto (R$ ${preco(c)}). Posso publicar agora? Escolha onde. Eu só ajo com a sua autorização e peço confirmação antes do clique final.`,[['Cakto','cakto'],['Shopify','shopify'],['Kiwify (bot)','kiwify'],['Todas','todas'],['Agora não','nao']]);
+            if(!r||r==='nao')return post('ai','Tudo bem. O curso fica em Cursos e você publica quando quiser.');
+            for(const d of(r==='todas'?['cakto','shopify','kiwify']:[r])){gate();
+              const m=etapa('Publicando na '+PLAT[d]+'...');
+              try{
+                if(d==='cakto'){const l=await caktoPublicar(c);fim(m,'ok');const p=post('ai','Publicado na **Cakto**.'+(l?'\nLink de pagamento:\n'+l:''));if(l){p.bt=[['Copiar link','copiarTxt:'+l]];save();renderFeed()}}
+                else if(d==='shopify'){await shopifyPublicar(c,true);fim(m,'ok');post('ai','Publicado na **Shopify** (ativo). Se não aparecer na loja online, ative o canal de vendas no admin.')}
+                else{fim(m,'ok');await botKiwify(c);post('ai','Fluxo da **Kiwify** concluído. Confira o produto no painel antes de divulgar.')}
+              }catch(e){if(e===PARADO||e===RECUSOU)throw e;fim(m,'err');post('ai','Não consegui publicar na '+PLAT[d]+': '+e.message)}}}
+          function posErro(e){post('ai',e===PARADO?'Parei. Quando quiser, toque em Continuar ou em Publicar de novo.':e===RECUSOU?'Ok, não fiz essa ação.':'Tive um erro: '+e.message)}
+          async function publicarAgora(id){const c=S.cursos.find(x=>x.id==id);if(!auth())return toast('Autorize a IA primeiro');
+            S.tab='chat';render();S.rodando=true;estado();renderFeed();
+            try{await publicarFluxo(c)}catch(e){posErro(e)}S.rodando=false;estado();renderFeed()}
+
+          // ---------- Checklist de lançamento e backup ----------
+          const CHK=['Revisar o conteúdo do curso inteiro','Testar o link de pagamento','Subir a capa no produto','Conferir preço e garantia','Postar o vídeo com o selo de IA','Postar 3 anúncios (textos prontos em Anúncios)','Configurar o suporte (e-mail ou WhatsApp)','Responder as primeiras dúvidas em até 24 h'];
+          const chkHTML=c=>CHK.map((t,i)=>`<label style="display:flex;gap:10px;align-items:center;margin:6px 0;font-weight:400"><input type="checkbox" style="width:22px;height:22px;padding:0" ${(c.chk||[])[i]?'checked':''} onchange="chkSet('${c.id}',${i},this.checked)">${esc(t)}</label>`).join('');
+          function chkSet(id,i,v){const c=S.cursos.find(x=>x.id==id);c.chk=c.chk||[];c.chk[i]=v;save()}
+          function exportarBackup(){A.compartilhar(JSON.stringify({app:'Vendedor YoYo',cursos:S.cursos,memoria:S.mem,perfil:localStorage.getItem('perfil')||''}))}
+
+                    // ---------- Telas ----------
+          const IC={chat:'M4 5h16v11H9l-5 4z',cursos:'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11',estudio:'M4 6h12v12H4zM16 9l4-3v12l-4-3',renda:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v10M9.5 9.5h4a1.7 1.7 0 010 3.4h-3a1.7 1.7 0 000 3.4h4',lojas:'M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 20v-6h6v6',cfg:'M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4'};
+          function nav(){const t=[['chat','Chat'],['cursos','Cursos ('+S.cursos.length+')'],['estudio','Estúdio'],['renda','Renda'],['lojas','Lojas'],['cfg','Ajustes']];
+            $('#nav').innerHTML=t.map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';render()"><svg viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>${n}</button>`).join('')}
+          function render(){nav();$('#main').className=S.tab==='chat'?'chat':'';({chat:vChat,cursos:vCursos,estudio:vEstudio,renda:vRenda,lojas:vLojas,cfg:vCfg})[S.tab]()}
+          const hist=()=>S.feed.filter(m=>m.t==='u'||m.t==='ai').slice(-12).map(m=>({role:m.t==='u'?'user':'assistant',content:m.txt}));
+          function vChat(){
+            $('#main').innerHTML=`<div id="feed"></div><div id="ctl" class="chips"></div>
+            <div class="chips"><span class="chip" onclick="chip('curso')">+ Novo curso</span><span class="chip" onclick="chip('auto')">Piloto automático</span><span class="chip" onclick="chip('afil')">Afiliação</span><span class="chip ${S.web?'on':''}" onclick="S.web=!S.web;vChat()">Pesquisar demanda</span><span class="chip" onclick="S.feed=[];save();hello();">Limpar</span></div>
+            <div class="bar"><textarea id="in" rows="1" placeholder="Escreva um tema, uma ideia ou uma pergunta"></textarea><button class="go" id="sd">Enviar</button></div>`;
+            $('#sd').onclick=enviar;renderFeed();ctlBar()}
+          function hello(){post('ai',`Oi! Eu sou o **Vendedor YoYo**. ${hasChave()?'Estou usando '+NOME[provedor(A.ler('chave'))]+' como motor de IA.':'Estou no modo **Off-AI**: funciono sem nenhuma chave, usando pesquisa real do Google e um gerador próprio. Cole uma chave em Ajustes se quiser respostas mais inteligentes.'}\n\nPesquiso o que as pessoas procuram, crio cursos originais de R$ 10 a R$ 50, com capa, slides e vídeo narrado. Antes de cada etapa eu peço sua aprovação, e no final pergunto se posso publicar o produto na Cakto, na Shopify e na Kiwify.\n\nAutorize a IA no topo para eu começar.`,{bt:[['Criar um curso','modo:curso'],['Piloto automático','auto:3']]})}
+          function chip(k){
+            if(k==='curso')return acao('modo:curso');
+            if(k==='auto')post('ai','Quantos cursos quer que eu crie no piloto automático?',{bt:[['1 curso','auto:1'],['3 cursos','auto:3'],['5 cursos','auto:5']]});
+            if(k==='afil')post('ai','Como posso ajudar na afiliação?',{bt:[['Pedir afiliação','modo:afil_pedido'],['Responder produtor','modo:afil_resp'],['Kit de divulgação','modo:afil_kit']]})}
+          function acao(c){const ix=c.indexOf(':'),k=c.slice(0,ix),v=c.slice(ix+1);
+            if(k==='auto')auto(+v);
+            else if(k==='modo'){S.modo=v;post('ai',{curso:'Qual é o tema ou nicho do curso? Pode ser bem específico.',afil_pedido:'Conte o produto e o produtor. Eu preparo a mensagem de pedido, o plano e as respostas prontas. Mantenha o seu perfil de afiliado atualizado em Ajustes.',afil_resp:'Cole aqui a mensagem que o produtor enviou.',afil_kit:'Qual produto você vai divulgar?'}[v])}
+            else if(k==='copiar')copiar(S.feed.find(x=>x.id==v).txt);
+            else if(k==='share')A.compartilhar(S.feed.find(x=>x.id==v).txt);
+            else if(k==='copiarTxt')copiar(v);
+                      else if(k==='ver'){S.tab='cursos';render()}}
+          async function enviar(){const el=$('#in'),v=el.value.trim();if(!v)return;el.value='';post('u',v);
+            const ab=S.feed.filter(m=>m.t==='ask'&&m.est==='aberto'&&!m.opts&&!m.plat).pop();
+            if(ab)return fechaAsk(ab.id,'idea',v),void 0;
+            if(!auth())return post('ai','A IA está desligada. Toque em 30 min, 1 h ou 2 h no topo para autorizar e eu respondo.');
+            if(S.busy)return toast('Aguarde a resposta anterior');
+            const md=S.modo;S.modo='chat';
+            if(md==='curso')return iniciar([v]);
+            if(md.startsWith('afil_'))return afil(md,v);
+            if(!hasChave())return post('ai','No modo Off-AI eu não converso livremente — mas crio cursos completos. Toque em "+ Novo curso" e me diga o tema.');
+            S.busy=true;renderFeed();
+            try{let h=hist();if(S.web){const p=await pesquisar(v);h=[{role:'user',content:'Dados de pesquisa (use só o que ajudar):\n'+p},...h]}
+              post('ai',await ia(h))}catch(e){post('ai','Erro: '+e.message)}
+            S.busy=false;renderFeed()}
+          function vCursos(){
+            $('#main').innerHTML=S.cursos.length?S.cursos.map(c=>`<div class="card"><img class="capa" src="${capaURL(c)}" alt="Capa do curso"><h3>${esc(c.titulo)}</h3><p class="mut">${esc(c.subtitulo)}</p>
+              <div class="row"><span class="price">R$ ${preco(c)}</span><span class="chip">${esc(c.tema)}</span>${c.nota?`<span class="chip">potencial ${esc(c.nota)}/10</span>`:''}${c.shopify?`<span class="chip on">Shopify: ${esc(c.shopify)}</span>`:''}${c.cakto?'<span class="chip on">Cakto</span>':''}${c.pub&&c.pub.kiwify?'<span class="chip on">Kiwify</span>':''}</div>
+              <details><summary>Módulos e aulas</summary>${(c.modulos||[]).map(m=>`<p><b>${esc(m.nome)}</b></p>${(m.aulas||[]).map(a=>`<p class="mut">• ${esc(a.titulo)}</p>`).join('')}`).join('')}</details>
+              <details><summary>Slides (${(c.slides||[]).length})</summary>${slidesHTML(c)}<div class="row"><button class="sec" onclick="copiar(slidesTxt(S.cursos.find(x=>x.id=='${c.id}')))">Copiar roteiro</button><button class="sec" onclick="compartilharCurso('${c.id}')">Enviar a outro app de IA</button><button class="go" onclick="criarVideoCurso('${c.id}')">Criar vídeo narrado</button></div></details>
+              <details><summary>Página de vendas</summary><p class="mut" style="white-space:pre-wrap">${esc(c.pagina_vendas)}</p></details>
+              <details><summary>Checklist de lançamento</summary>${chkHTML(c)}</details>
+                        <details><summary>Anúncios</summary>${(c.anuncios||[]).map(a=>`<p class="mut">${esc(a)}</p>`).join('')}</details>
+              ${c.cakto&&c.cakto.link?`<p class="link">Link de pagamento: ${esc(c.cakto.link)}</p>`:''}
+              <div class="row"><button class="one" onclick="publicarAgora('${c.id}')">Publicar</button><button class="sec" onclick="enviarCakto('${c.id}')">Cakto</button><button class="sec" onclick="enviarShopify('${c.id}')">Shopify</button><button class="sec" onclick="copiar(textoCurso(S.cursos.find(x=>x.id=='${c.id}')))">Copiar conteúdo</button><button class="sec" onclick="salvarCapa('${c.id}')">Salvar capa</button><button class="sec" onclick="S.cursos=S.cursos.filter(x=>x.id!='${c.id}');save();render()">Excluir</button></div></div>`).join('')
+              +`<p class="mut" style="padding:8px">Kiwify: crie o produto no painel e cole o conteúdo. Shopify: vai como rascunho, e você revisa e publica. Cakto: um clique já cria o produto, checkout e link de pagamento reais.</p>`
+              :'<div class="card"><h3>Nenhum curso ainda</h3><p class="mut">Volte ao Chat e peça um curso.</p></div>'}
+          function vLojas(){
+            $('#main').innerHTML=`<div class="card"><h3>Kiwify</h3><p class="mut">Mostra seus produtos e as vendas dos últimos 30 dias. Somente leitura: o app não cria, reembolsa nem saca nada.</p>
+              <div class="row"><button class="go" id="kb" ${S.busy?'disabled':''}>Atualizar painel</button></div>
+              <p class="mut" style="margin-top:12px">${S.loja||'Cadastre suas credenciais em Ajustes.'}</p></div>
+              <div class="card"><h3>Shopify</h3><p class="mut">Em Cursos, toque em Enviar à Shopify e confirme. O produto é criado como rascunho. Loja: <b>${esc(A.ler('sdom')||'não conectada')}</b></p>
+              <p class="mut" style="margin-top:8px">Para entregar o curso ao comprador, use um app de produtos digitais da Shopify.</p></div>
+              <div class="card"><h3>Cakto</h3><p class="mut">Em Cursos, com a plataforma Cakto escolhida, um clique cria o produto, a oferta padrão, o checkout e o link de pagamento reais — já usando a API oficial de escrita da Cakto. Cadastre client_id e client_secret em Ajustes, com os escopos "write products" e "write offers".</p></div>`;
+            const b=$('#kb');if(b)b.onclick=painelKiwify}
+          function vCfg(){
+            const t=(id,l,ph,tipo='password')=>`<label>${l}</label><input id="${id}" type="${tipo}" placeholder="${A.ler(id)&&tipo==='password'?'Salvo no cofre do Android':ph}" ${tipo==='text'?`value="${esc(A.ler(id))}"`:''}>`;
+            const k=A.ler('chave');
+            $('#main').innerHTML=`<div class="card"><h3>Chave de IA (opcional)</h3><p class="mut">Cole a chave de qualquer provedor: OpenAI, Anthropic (Claude), Google (Gemini) ou Groq. O app detecta sozinho qual é e já usa. Sem chave, funciona no modo Off-AI (sem nenhuma IA paga).</p>
+              <label>Chave</label><input id="chave" type="password" placeholder="${k?'Detectada: '+NOME[provedor(k)]:'sk-..., sk-ant-..., AIza..., gsk_...'}">
+              <label>Modelo da OpenAI (se usar OpenAI)</label><input id="omod" value="${esc(A.ler('omod')||'gpt-4o-mini')}"></div>
+              <div class="card"><h3>Bolinha flutuante</h3><p class="mut">Uma bolinha de dinheiro fica sobre qualquer app, com Parar, Continuar e Fechar. Exige "Exibir sobre outros apps" e só desenha a bolinha. Verde: trabalhando. Âmbar: esperando aprovação. Vermelho: parado.</p>
+              <div class="row"><button class="go" id="bo">Ativar bolinha</button><button class="sec" id="bx">Desativar</button></div><p class="mut" id="bm"></p></div>
+              <div class="card"><h3>Perfil de afiliado</h3><p class="mut">Escreva só o que é verdade: canais, público, experiência e métodos.</p>
+              <label>Seu perfil</label><textarea id="perfil" rows="5" placeholder="Ex.: Tenho um Instagram de finanças pessoais...">${esc(localStorage.getItem('perfil')||'')}</textarea></div>
+              <div class="card"><h3>Cérebro</h3><p class="mut">Ideias e aprendizados usados nos próximos cursos.</p>
+              ${S.mem.map((m,i)=>`<div class="row"><span class="mut" style="flex:1">${esc(m)}</span><button class="sec" onclick="S.mem.splice(${i},1);save();vCfg()">Apagar</button></div>`).join('')||'<p class="mut">Ainda vazio.</p>'}
+              <div class="row"><input id="nm" placeholder="Adicionar regra ou preferência"><button class="sec" id="am">Adicionar</button></div></div>
+              <div class="card"><h3>Bot de toques</h3><p class="mut">Usa a Acessibilidade do Android para tocar na tela, só no Chrome e só nos sites Kiwify, Shopify e Cakto. Nunca digita senha, cartão ou CPF, não toca em reembolso, saque ou exclusão e não envia o que vê para lugar nenhum. Status: <b>${A.botAtivo()?'ativo':'desligado'}</b>.</p><div class="row"><button class="go" id="bb">Abrir ajustes de Acessibilidade</button></div></div>
+                        <div class="card"><h3>Voz dos vídeos</h3><select id="voz"><option value="android">Voz do Android (grátis, funciona sem internet)</option><option value="openai">Voz premium da OpenAI (usa sua chave OpenAI)</option></select><p class="mut" style="margin-top:8px">Para melhorar a voz do Android, instale vozes em Configurações › Texto para fala.</p></div>
+                        <div class="card"><h3>Backup</h3><p class="mut">Exporta seus cursos, memória e perfil para guardar onde quiser.</p><div class="row"><button class="sec" id="bk">Exportar backup</button></div></div>
+                        <div class="card"><h3>Kiwify</h3>${t('kid','client_id','Painel da Kiwify > Apps > API')}${t('ksec','client_secret','Guarde com cuidado')}${t('kacc','ID da conta (se pedir)','Opcional','text')}</div>
+              <div class="card"><h3>Shopify</h3>${t('sdom','Loja','minha-loja.myshopify.com','text')}${t('stok','Token da Admin API','Escopo write_products')}</div>
+              <div class="card"><h3>Cakto</h3><p class="mut">Painel da Cakto → Integrações → Cakto API. Crie uma chave com os escopos "write products" e "write offers".</p>${t('cid','client_id','Da Cakto')}${t('csec','client_secret','Guarde com cuidado')}</div>
+              <div class="row"><button class="go" id="sv">Salvar tudo</button></div><p class="mut" id="ms"></p>
+              <div class="card"><h3>Segurança</h3><p class="mut">A IA só trabalha com a autorização ativa, checada no código nativo, e expira sozinha. Cada etapa pede sua aprovação. O app só fala com: IA (se você colar chave), buscas do Google, Wikipédia, Kiwify (somente leitura), a sua loja Shopify e a Cakto (só para criar o produto que você aprovar). Não lê arquivos, contatos, outros apps nem dados bancários, e não há campo de senha ou conta bancária. O dinheiro fica nas plataformas, e só você saca. Chaves ficam criptografadas no cofre do Android.</p></div>
+              <div class="card"><h3>Limites honestos</h3><p class="mut">O bot de toques é opcional, só age no Chrome nos sites Kiwify, Shopify e Cakto, e para quando você manda. O apresentador dos vídeos é uma ilustração, nunca uma pessoa real. O app não loga nem posta sozinho em redes sociais — isso violaria os termos delas. Os vídeos são sempre marcados como criados com IA, e você mesmo baixa e publica. A Kiwify só permite leitura pela API dela; a Shopify cria rascunho; a Cakto é a única com publicação real em um clique, sempre com sua confirmação antes. Revise todo curso antes de vender. Não há garantia de vendas.</p></div>`;
+            $('#bo').onclick=()=>{const r=A.bolha(true);$('#bm').textContent=r==='perm'?'Permita "Exibir sobre outros apps", volte e toque em Ativar bolinha de novo.':'Bolinha ativa. Saia do app para vê-la.'};
+            $('#bx').onclick=()=>{A.bolha(false);$('#bm').textContent='Bolinha desativada.'};
+                      $('#bb').onclick=()=>A.botConfig();$('#bk').onclick=exportarBackup;$('#voz').value=A.ler('voz')||'android';
+            $('#am').onclick=()=>{const v=$('#nm').value.trim();if(v){memAdd(v);vCfg()}};
+            $('#sv').onclick=()=>{const nova=$('#chave').value.trim();if(nova)A.gravar('chave',nova);
+              A.gravar('omod',$('#omod').value.trim());A.gravar('voz',$('#voz').value);
+              ['kid','ksec','kacc','sdom','stok','cid','csec'].forEach(k2=>{let v=$('#'+k2).value.trim();if(k2==='sdom')v=v.replace(/^https?:\/\//,'').replace(/\/.*$/,'').toLowerCase();if(v||k2==='kacc')A.gravar(k2,v)});
+              localStorage.setItem('perfil',$('#perfil').value.trim());KT=null;CKT=null;
+              $('#ms').innerHTML=`<span class="ok">Salvo.${nova?' Detectei: '+NOME[provedor(nova)]+'.':''}</span>`}}
+          if(!S.feed.length)hello();else if(S.fila.length||S.job)post('ai','Há uma produção pausada. Autorize a IA e toque em Continuar.');
+          autBar();render();estado();
+          </script></body></html>
+          HTML
+      - name: Compilar
+        run: gradle assembleDebug --no-daemon
+      - name: Publicar APK em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Vendedor YoYo v${{ github.run_number }}
+          files: app/build/outputs/apk/debug/app-debug.apk
